@@ -1,0 +1,3381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Universal Checklist Builder & Management System — ZF CVCS Pvt Ind Limited</title>
+  <link id="zf-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3CclipPath id='c'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3C/clipPath%3E%3C/defs%3E%3Ccircle cx='100' cy='100' r='94' fill='%23ffffff'/%3E%3Cg clip-path='url(%23c)' fill='%230054A6'%3E%3Cpath d='M10 44 H103 L64 143 H190 V155 H29 L68 56 H10 Z'/%3E%3Cpath d='M107 44 H190 V56 H134 V88 H158 V100 H134 V135 H107 Z'/%3E%3C/g%3E%3Ccircle cx='100' cy='100' r='92' fill='none' stroke='%230054A6' stroke-width='8.5'/%3E%3C/svg%3E" />
+  <link id="zf-apple-icon" rel="apple-touch-icon" href="" />
+  <link id="zf-manifest" rel="manifest" href="" />
+
+  <!-- External Libraries (CDN, graceful offline fallback if cached) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elev: #111827;
+      --card: #161f33;
+      --card-2: #1c2740;
+      --border: #26334d;
+      --border-soft: rgba(148, 163, 184, 0.14);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --zf-blue: #0054a6;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --info: #06b6d4;
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --sidebar-w: 256px;
+      --mobile-nav-h: 64px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100dvh;
+      width: 100%;
+    }
+
+    /* Desktop Sidebar */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 40;
+      padding: 18px 14px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 8px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      margin-bottom: 14px;
+    }
+
+    .brand-logo-wrap {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 2px 10px rgba(0, 84, 166, 0.35);
+    }
+
+    .brand-logo-wrap img, .brand-logo-wrap svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 165px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease, border-color 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      background: rgba(59, 130, 246, 0.08);
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+      border-color: rgba(59, 130, 246, 0.35);
+    }
+
+    .nav-btn:active { transform: scale(0.98); }
+
+    .sidebar-footer {
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 11.5px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Main Content Area */
+    .main-area {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      width: calc(100% - var(--sidebar-w));
+    }
+
+    /* Mobile Header */
+    .mobile-header {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(17, 24, 39, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 35;
+    }
+
+    .mobile-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mobile-brand .brand-logo-wrap {
+      width: 32px;
+      height: 32px;
+    }
+
+    /* Permission / Sync Warning Banners */
+    .top-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      animation: fadeSlideDown 0.22s ease;
+    }
+
+    .top-banner.show { display: flex; }
+    .top-banner.sync-bar {
+      background: rgba(59, 130, 246, 0.14);
+      border-bottom-color: rgba(59, 130, 246, 0.35);
+      color: #93c5fd;
+    }
+
+    /* View Container */
+    .view-container {
+      padding: 24px 28px 60px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .view-enter {
+      animation: fadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Mobile Bottom Nav */
+    .mobile-nav {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--mobile-nav-h);
+      background: rgba(17, 24, 39, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      z-index: 45;
+      padding: 4px 6px env(safe-area-inset-bottom);
+      grid-template-columns: repeat(5, 1fr);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    body.keyboard-open .mobile-nav {
+      transform: translateY(110%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mnav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 10px;
+      transition: color 0.16s ease, transform 0.12s ease;
+    }
+
+    .mnav-btn.active { color: #60a5fa; }
+    .mnav-btn:active { transform: scale(0.92); }
+
+    /* Cards & Typography */
+    .page-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .page-title {
+      font-size: 21px;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .page-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 3px 0 0;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .stat-card:nth-child(2) { animation-delay: 0.05s; }
+    .stat-card:nth-child(3) { animation-delay: 0.1s; }
+    .stat-card:nth-child(4) { animation-delay: 0.15s; }
+
+    .stat-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .stat-val { font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .stat-lbl { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .btn:hover { background: #243252; border-color: #3b4f78; }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+
+    .btn-success { background: #059669; border-color: #059669; color: #fff; }
+    .btn-success:hover { background: #047857; }
+
+    .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.38); color: #fca5a5; }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.24); }
+
+    .btn-warning { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+    .btn-icon { padding: 7px; width: 34px; height: 34px; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    input[type="text"], input[type="tel"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    }
+
+    textarea { resize: vertical; min-height: 70px; }
+
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .check-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-lbl input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Badges & Pills */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+    }
+
+    .badge-blue { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+    .badge-green { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+    .badge-red { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .badge-amber { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+
+    /* Choice Pills in Execution */
+    .pill-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .pill-btn {
+      padding: 11px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .pill-btn:active { transform: scale(0.94); }
+    .pill-btn.sel-pass { background: rgba(16, 185, 129, 0.18); border-color: #10b981; color: #6ee7b7; transform: scale(1.02); }
+    .pill-btn.sel-fail { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; color: #fca5a5; transform: scale(1.02); }
+    .pill-btn.sel-na { background: rgba(148, 163, 184, 0.2); border-color: #94a3b8; color: #f1f5f9; transform: scale(1.02); }
+
+    /* Star Rating */
+    .star-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0 6px;
+    }
+
+    .star-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .star-btn.active {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.14);
+      animation: starPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .rating-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    /* Photo Evidence & Progress Bar */
+    .photo-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .photo-thumb {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0b1120;
+    }
+
+    .photo-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-thumb-actions {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 4px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+    }
+
+    .photo-mini-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      border: none;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .photo-mini-btn.del { background: rgba(220, 38, 38, 0.9); }
+
+    .upload-progress {
+      margin-top: 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .upload-progress-bar {
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+
+    .upload-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #06b6d4, #10b981);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s linear infinite;
+      transition: width 0.22s ease;
+    }
+
+    /* Section Block in Execution / Builder */
+    .section-banner {
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      border-radius: 12px;
+      padding: 12px 15px;
+      margin: 20px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .section-banner h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+      color: #93c5fd;
+      letter-spacing: 0.01em;
+    }
+
+    .q-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+
+    .q-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .q-help { font-size: 11.5px; color: var(--text-dim); margin-bottom: 8px; }
+
+    /* Signature Pad */
+    .sig-wrap {
+      background: #ffffff;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #sig-canvas {
+      display: block;
+      width: 100%;
+      height: 150px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Template / Audit List Cards */
+    .item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* A4 Report Preview */
+    .report-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 12px 14px;
+      border-radius: var(--radius);
+    }
+
+    .a4-paper {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      max-width: 840px;
+      margin: 0 auto;
+    }
+
+    .a4-header {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .a4-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #ffffff;
+      padding: 2px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .a4-logo img, .a4-logo svg { width: 100%; height: 100%; object-fit: contain; }
+
+    .a4-body { padding: 18px 22px 26px; }
+
+    .a4-meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+    }
+
+    .a4-meta-table td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 10px;
+      vertical-align: top;
+    }
+
+    .a4-meta-table td.lbl {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #1e293b;
+      width: 18%;
+    }
+
+    .a4-summary-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .a4-sum-cell {
+      padding: 9px 6px;
+      border-right: 1px solid #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .a4-sum-cell:last-child { border-right: none; }
+    .a4-sum-lbl { font-size: 11px; color: #475569; font-weight: 600; }
+    .a4-sum-val { font-size: 16px; font-weight: 800; margin-top: 2px; }
+
+    .a4-sec-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin: 16px 0 6px;
+      padding: 6px 10px;
+      background: #e2e8f0;
+      border-left: 4px solid #0054a6;
+    }
+
+    .a4-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+    }
+
+    .a4-table th {
+      background: #1e293b;
+      color: #ffffff;
+      text-align: left;
+      padding: 8px 9px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .a4-table td {
+      border: 1px solid #cbd5e1;
+      padding: 8px 9px;
+      vertical-align: top;
+    }
+
+    .a4-photo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    .a4-photo-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px;
+      background: #f8fafc;
+    }
+
+    .a4-photo-card img {
+      width: 100%;
+      max-height: 200px;
+      object-fit: contain;
+      background: #0f172a;
+      border-radius: 4px;
+      display: block;
+    }
+
+    .a4-photo-cap {
+      font-size: 10.5px;
+      color: #475569;
+      margin-top: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .a4-sig-box {
+      margin-top: 18px;
+      display: inline-block;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 14px;
+      background: #f8fafc;
+      min-width: 220px;
+    }
+
+    /* Modals & Drawers — Strictly hidden when closed */
+    .modal-backdrop {
+      display: none;
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(5px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      pointer-events: auto;
+      animation: fadeIn 0.16s ease;
+    }
+
+    .modal-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      animation: scaleIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-card.wide { max-width: 760px; }
+
+    /* Photo Editor Canvas */
+    .editor-stage {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin: 12px 0;
+      touch-action: none;
+    }
+
+    #photo-editor-canvas {
+      max-width: 100%;
+      max-height: 52dvh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .color-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .color-dot.active { border-color: #ffffff; transform: scale(1.15); }
+
+    /* Toast Notifications */
+    .toast-stack {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: 340px;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 14px;
+      border-radius: 11px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      position: relative;
+      overflow: hidden;
+      animation: toastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      background: var(--primary);
+      animation: toastBar 3s linear forwards;
+    }
+
+    .toast.success .toast-bar { background: var(--success); }
+    .toast.error .toast-bar { background: var(--danger); }
+    .toast.warning .toast-bar { background: var(--warning); }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    /* Keyframes */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes starPop {
+      0% { transform: scale(0.85); }
+      60% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes toastBar {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+
+    /* Responsive Mobile Rules */
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .mobile-header { display: flex; }
+      .mobile-nav { display: grid; }
+      .main-area { margin-left: 0; width: 100%; }
+      .view-container { padding: 16px 14px 180px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .a4-summary-bar { grid-template-columns: repeat(2, 1fr); }
+      .a4-photo-grid { grid-template-columns: 1fr; }
+      .a4-body { padding: 14px; }
+      .toast-stack { left: 12px; right: 12px; top: 12px; max-width: none; }
+    }
+
+    /* Print Styles */
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .sidebar, .mobile-header, .mobile-nav, .top-banner, .report-toolbar, .toast-stack, .modal-backdrop { display: none !important; }
+      .main-area { margin: 0 !important; width: 100% !important; }
+      .view-container { padding: 0 !important; max-width: none !important; }
+      .a4-paper { box-shadow: none !important; border-radius: 0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar (6 Streamlined Modules) -->
+    <aside class="sidebar">
+      <div class="brand-box">
+        <div class="brand-logo-wrap" id="sidebar-logo"></div>
+        <div>
+          <div class="brand-title">Checklist Pro</div>
+          <div class="brand-sub" id="sidebar-company">ZF CVCS Pvt Ind Limited</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="desktop-nav">
+        <button class="nav-btn active" data-action="nav" data-view="dashboard" id="dnav-dashboard"></button>
+        <button class="nav-btn" data-action="nav" data-view="builder" id="dnav-builder"></button>
+        <button class="nav-btn" data-action="nav" data-view="templates" id="dnav-templates"></button>
+        <button class="nav-btn" data-action="nav" data-view="reports" id="dnav-reports"></button>
+        <button class="nav-btn" data-action="nav" data-view="storage" id="dnav-storage"></button>
+        <button class="nav-btn" data-action="nav" data-view="settings" id="dnav-settings"></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span id="sync-status-pill">Offline Ready</span>
+        <span>v2.5</span>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Mobile Header -->
+      <header class="mobile-header">
+        <div class="mobile-brand">
+          <div class="brand-logo-wrap" id="mobile-logo"></div>
+          <div style="min-width:0;">
+            <div class="brand-title" style="font-size:14px;">Checklist Pro</div>
+            <div class="brand-sub" id="mobile-company">ZF CVCS Pvt Ind Limited</div>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-primary" data-action="nav" data-view="templates" id="mobile-quick-start"></button>
+      </header>
+
+      <!-- Permission Warning Banner -->
+      <div class="top-banner" id="perm-warning-banner" data-action="open-perm-modal">
+        <span style="display:flex;align-items:center;gap:8px;" id="perm-warning-text"></span>
+        <span class="badge badge-amber">Allow Now</span>
+      </div>
+
+      <!-- Desktop Saved Folder Reconnect Bar -->
+      <div class="top-banner sync-bar" id="reconnect-folder-banner" data-action="reconnect-folder">
+        <span style="display:flex;align-items:center;gap:8px;" id="reconnect-folder-text"></span>
+        <span class="badge badge-blue">Resume Sync</span>
+      </div>
+
+      <!-- Dynamic View Container -->
+      <main class="view-container" id="app-view"></main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" id="mobile-nav">
+    <button class="mnav-btn active" data-action="nav" data-view="dashboard" id="mnav-dashboard"></button>
+    <button class="mnav-btn" data-action="nav" data-view="builder" id="mnav-builder"></button>
+    <button class="mnav-btn" data-action="nav" data-view="templates" id="mnav-templates"></button>
+    <button class="mnav-btn" data-action="nav" data-view="reports" id="mnav-reports"></button>
+    <button class="mnav-btn" data-action="open-more-sheet" id="mnav-more"></button>
+  </nav>
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="hidden-json-import" accept=".json,application/json" style="display:none;" />
+  <input type="file" id="hidden-zip-import" accept=".zip,.json" style="display:none;" />
+  <input type="file" id="hidden-logo-upload" accept="image/*" style="display:none;" />
+  <input type="file" id="hidden-camera-input" accept="image/*" capture="environment" style="display:none;" />
+  <input type="file" id="hidden-gallery-input" accept="image/*" multiple style="display:none;" />
+
+  <!-- Startup File & Storage Permission Modal -->
+  <div class="modal-backdrop" id="perm-modal">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+        <div class="stat-icon" style="background:rgba(59,130,246,0.16);color:#60a5fa;" id="perm-modal-icon"></div>
+        <div>
+          <h3 style="margin:0;font-size:17px;font-weight:800;">File & Storage Permission Required</h3>
+          <div style="font-size:12px;color:var(--text-muted);">One-time setup for offline safety audits & backups</div>
+        </div>
+      </div>
+      <p style="font-size:13px;color:#cbd5e1;margin:0 0 16px;" id="perm-modal-desc">
+        Allow persistent offline storage so your checklists, photos, and PDF reports stay saved safely without asking again.
+      </p>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn" data-action="skip-permission">Not Now (Ask Next Time)</button>
+        <button class="btn btn-primary" data-action="grant-permission" id="btn-grant-perm">Allow & Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile "More" Sheet Modal -->
+  <div class="modal-backdrop" id="more-modal">
+    <div class="modal-card" style="max-width:360px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <h3 style="margin:0;font-size:16px;font-weight:800;">More Options</h3>
+        <button class="btn btn-icon btn-sm" data-action="close-modal" data-modal="more-modal" id="more-close-btn"></button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn" style="justify-content:flex-start;padding:12px 14px;" data-action="nav-close-more" data-view="storage" id="more-storage-btn"></button>
+        <button class="btn" style="justify-content:flex-start;padding:12px 14px;" data-action="nav-close-more" data-view="settings" id="more-settings-btn"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Touch Photo Editor & Markup Modal -->
+  <div class="modal-backdrop" id="photo-editor-modal">
+    <div class="modal-card wide">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <h3 style="margin:0;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px;" id="pe-title"></h3>
+        <button class="btn btn-icon btn-sm" data-action="close-modal" data-modal="photo-editor-modal" id="pe-close-btn"></button>
+      </div>
+
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn btn-sm btn-primary" data-action="pe-tool" data-tool="pen" id="pe-tool-pen"></button>
+        <button class="btn btn-sm" data-action="pe-tool" data-tool="arrow" id="pe-tool-arrow"></button>
+        <button class="btn btn-sm" data-action="pe-tool" data-tool="rect" id="pe-tool-rect"></button>
+        <button class="btn btn-sm" data-action="pe-tool" data-tool="circle" id="pe-tool-circle"></button>
+        <button class="btn btn-sm" data-action="pe-undo" id="pe-btn-undo"></button>
+        <button class="btn btn-sm btn-danger" data-action="pe-clear" id="pe-btn-clear"></button>
+      </div>
+
+      <div class="btn-row" style="margin-top:10px;">
+        <span style="font-size:12px;color:var(--text-muted);font-weight:600;">Color:</span>
+        <button class="color-dot active" style="background:#ef4444;" data-action="pe-color" data-color="#ef4444"></button>
+        <button class="color-dot" style="background:#f59e0b;" data-action="pe-color" data-color="#f59e0b"></button>
+        <button class="color-dot" style="background:#10b981;" data-action="pe-color" data-color="#10b981"></button>
+        <button class="color-dot" style="background:#3b82f6;" data-action="pe-color" data-color="#3b82f6"></button>
+        <button class="color-dot" style="background:#ffffff;" data-action="pe-color" data-color="#ffffff"></button>
+      </div>
+
+      <div class="editor-stage">
+        <canvas id="photo-editor-canvas"></canvas>
+      </div>
+
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn" data-action="close-modal" data-modal="photo-editor-modal">Cancel</button>
+        <button class="btn btn-success" data-action="pe-save" id="pe-btn-save"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script>
+    /* =========================================================================
+       1. CENTRALIZED INLINE SVG ICONS (ZERO EMOJIS)
+       ========================================================================= */
+    const ICONS = {
+      dashboard: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+      plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+      play: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>',
+      report: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+      folder: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+      settings: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+      menu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+      camera: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+      image: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+      edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+      trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
+      copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+      up: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+      down: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+      download: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      upload: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+      share: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
+      print: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+      back: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+      check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      close: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+      alert: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+      shield: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+      save: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
+      undo: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>',
+      pen: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>',
+      arrow: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="9 5 19 5 19 15"/></svg>',
+      rect: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>',
+      circle: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>',
+      starFilled: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+      starEmpty: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#cbd5e1" stroke="#cbd5e1" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+      eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+    };
+
+    /* =========================================================================
+       2. CIRCULAR ZF VECTOR LOGO HELPER (APP, FAVICON, PWA, PDF)
+       ========================================================================= */
+    const ZFLogo = {
+      svgString(size = 48) {
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="${size}" height="${size}" role="img" aria-label="ZF Logo">
+          <defs><clipPath id="zf-c-${size}"><circle cx="100" cy="100" r="92"/></clipPath></defs>
+          <circle cx="100" cy="100" r="94" fill="#ffffff"/>
+          <g clip-path="url(#zf-c-${size})" fill="#0054A6">
+            <path d="M10 44 H103 L64 143 H190 V155 H29 L68 56 H10 Z"/>
+            <path d="M107 44 H190 V56 H134 V88 H158 V100 H134 V135 H107 Z"/>
+          </g>
+          <circle cx="100" cy="100" r="92" fill="none" stroke="#0054A6" stroke-width="8.5"/>
+        </svg>`;
+      },
+      _cachedDefaultPng: null,
+      async svgToPng(size = 256) {
+        return new Promise((resolve) => {
+          const svg = this.svgString(size);
+          const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            c.width = size; c.height = size;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, size, size);
+            URL.revokeObjectURL(url);
+            resolve(c.toDataURL('image/png'));
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+          img.src = url;
+        });
+      },
+      async getEffectiveLogoPng() {
+        if (STATE.settings.logoDataUrl) return STATE.settings.logoDataUrl;
+        if (!this._cachedDefaultPng) this._cachedDefaultPng = await this.svgToPng(256);
+        return this._cachedDefaultPng;
+      },
+      renderInto(el, size = 38) {
+        if (!el) return;
+        if (STATE.settings.logoDataUrl) {
+          el.innerHTML = `<img src="${STATE.settings.logoDataUrl}" alt="Company Logo" />`;
+        } else {
+          el.innerHTML = this.svgString(size);
+        }
+      },
+      async initPwaIcons() {
+        try {
+          const png192 = await this.svgToPng(192);
+          if (!png192) return;
+          const apple = document.getElementById('zf-apple-icon');
+          if (apple) apple.href = png192;
+          const manifest = {
+            name: 'Universal Checklist Pro — ZF CVCS',
+            short_name: 'Checklist Pro',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#0b1120',
+            theme_color: '#0054A6',
+            icons: [{ src: png192, sizes: '192x192', type: 'image/png' }]
+          };
+          const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+          const mEl = document.getElementById('zf-manifest');
+          if (mEl) mEl.href = URL.createObjectURL(mBlob);
+        } catch (e) { /* ignore */ }
+      }
+    };
+
+    /* =========================================================================
+       3. RATING METADATA HELPER
+       ========================================================================= */
+    function getRatingMeta(val) {
+      const n = parseInt(val, 10) || 0;
+      const map = {
+        1: { label: 'Poor', color: '#dc2626', rgb: [220, 38, 38], bg: 'rgba(220,38,38,0.16)' },
+        2: { label: 'Fair', color: '#ea580c', rgb: [234, 88, 12], bg: 'rgba(234,88,12,0.16)' },
+        3: { label: 'Good', color: '#d97706', rgb: [217, 119, 6], bg: 'rgba(217,119,6,0.16)' },
+        4: { label: 'Very Good', color: '#059669', rgb: [5, 150, 105], bg: 'rgba(5,150,105,0.16)' },
+        5: { label: 'Excellent', color: '#047857', rgb: [4, 120, 87], bg: 'rgba(4,120,87,0.16)' }
+      };
+      return map[n] || { label: 'Not Rated', color: '#64748b', rgb: [100, 116, 139], bg: 'rgba(100,116,139,0.15)' };
+    }
+
+    function renderRatingStarsHtml(val, size = 15) {
+      const n = parseInt(val, 10) || 0;
+      let html = '<span style="display:inline-flex;gap:2px;vertical-align:middle;">';
+      for (let i = 1; i <= 5; i++) {
+        const fill = i <= n ? '#f59e0b' : '#cbd5e1';
+        html += `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill}" stroke="${fill}" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+      }
+      html += '</span>';
+      return html;
+    }
+
+    /* =========================================================================
+       4. INDEXEDDB PERSISTENCE LAYER
+       ========================================================================= */
+    const DB_NAME = 'UniversalChecklistProDB_v2';
+    const DB_VER = 1;
+    let dbInstance = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (dbInstance) return resolve(dbInstance);
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('templates')) db.createObjectStore('templates', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('audits')) db.createObjectStore('audits', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' });
+        };
+        req.onsuccess = (e) => { dbInstance = e.target.result; resolve(dbInstance); };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function dbGetAll(store) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(store, 'readonly');
+        const req = tx.objectStore(store).getAll();
+        req.onsuccess = () => res(req.result || []);
+        req.onerror = () => rej(req.error);
+      });
+    }
+
+    async function dbPut(store, obj) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).put(obj);
+        tx.oncomplete = () => res(true);
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    async function dbDelete(store, key) {
+      const db = await openDB();
+      return new Promise((res, rej) => {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).delete(key);
+        tx.oncomplete = () => res(true);
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    async function dbGetMeta(key) {
+      const db = await openDB();
+      return new Promise((res) => {
+        const tx = db.transaction('meta', 'readonly');
+        const req = tx.objectStore('meta').get(key);
+        req.onsuccess = () => res(req.result ? req.result.value : null);
+        req.onerror = () => res(null);
+      });
+    }
+
+    async function dbSetMeta(key, value) {
+      return dbPut('meta', { key, value });
+    }
+
+    /* =========================================================================
+       5. APPLICATION STATE & DEMO TEMPLATE
+       ========================================================================= */
+    const DEFAULT_SETTINGS = {
+      companyName: 'ZF CVCS Pvt Ind Limited',
+      defaultAuditor: '',
+      defaultLocation: '',
+      defaultDepartment: '',
+      logoDataUrl: '',
+      showSummaryBar: true
+    };
+
+    const DEMO_TEMPLATE = {
+      id: 'TPL_STORE_5S_DEMO',
+      name: 'Store 5S Daily Audit (Demo)',
+      description: 'Quick 5S & Safety daily audit template for warehouse & store operations.',
+      category: 'Audit',
+      department: 'Store',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      sections: [
+        {
+          id: 'sec_demo_1',
+          title: '5S & Safety Checkpoints',
+          questions: [
+            { id: 'q_d1', title: 'Store aisle & floor area clean and obstruction-free?', type: 'ok_notok_na', required: true, allowRemark: true, allowPhoto: true },
+            { id: 'q_d2', title: 'Fire extinguisher accessible and pressure gauge in green zone?', type: 'yes_no_na', required: true, allowRemark: true, allowPhoto: true },
+            { id: 'q_d3', title: 'Overall area housekeeping rating', type: 'rating', required: true, allowRemark: true, allowPhoto: true }
+          ]
+        }
+      ]
+    };
+
+    const STATE = {
+      view: 'dashboard',
+      templates: [],
+      audits: [],
+      settings: { ...DEFAULT_SETTINGS },
+      dirHandle: null,
+      folderConnected: false,
+      builderDraft: null,
+      activeAudit: null,
+      previewAuditId: null,
+      pendingPhotoQid: null,
+      photoEditorCtx: null
+    };
+
+    /* =========================================================================
+       6. UTILITIES
+       ========================================================================= */
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function cleanQuestionTitle(title) {
+      return String(title ?? '').replace(/^\s*\d+\.\d+(?:\.\d+)?\s*[:\-.)]?\s*/, '').trim() || String(title ?? '').trim();
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function toast(msg, type = 'info') {
+      const stack = document.getElementById('toast-stack');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      const ico = type === 'success' ? ICONS.check : type === 'error' ? ICONS.alert : type === 'warning' ? ICONS.alert : ICONS.shield;
+      el.innerHTML = `<span style="display:flex;color:${type === 'success' ? '#34d399' : type === 'error' ? '#f87171' : type === 'warning' ? '#fbbf24' : '#60a5fa'}">${ico}</span><span>${esc(msg)}</span><div class="toast-bar"></div>`;
+      stack.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; el.style.transition = '0.2s ease'; setTimeout(() => el.remove(), 220); }, 3000);
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.add('open');
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) m.classList.remove('open');
+    }
+
+    function calcAuditStats(audit) {
+      const tpl = audit.templateSnapshot;
+      let total = 0, pass = 0, fail = 0, na = 0, answered = 0;
+      (tpl.sections || []).forEach((sec) => {
+        (sec.questions || []).forEach((q) => {
+          if (q.enabled === false) return;
+          total++;
+          const ans = (audit.answers && audit.answers[q.id]) || {};
+          const v = String(ans.value ?? '').trim();
+          if (v !== '') answered++;
+          const vu = v.toUpperCase();
+          if (vu === 'OK' || vu === 'YES' || vu === 'PASS') pass++;
+          else if (vu === 'NOT OK' || vu === 'NO' || vu === 'FAIL') fail++;
+          else if (vu === 'N/A' || vu === 'NA') na++;
+        });
+      });
+      const scorable = pass + fail;
+      const scorePct = scorable > 0 ? Math.round((pass / scorable) * 100) : (answered > 0 ? 100 : 0);
+      return { total, pass, fail, na, answered, scorePct };
+    }
+
+    function buildReportGraphSvg(st) {
+      const total = Math.max(st.pass + st.fail + st.na, 1);
+      const r = 24, cx = 32, cy = 32, circ = 2 * Math.PI * r;
+      const pLen = (st.pass / total) * circ;
+      const fLen = (st.fail / total) * circ;
+      const nLen = (st.na / total) * circ;
+      const pOff = 0;
+      const fOff = -pLen;
+      const nOff = -(pLen + fLen);
+      return `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 14px;border:1px solid #cbd5e1;border-top:none;border-radius:0 0 8px 8px;background:#ffffff;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <svg width="64" height="64" viewBox="0 0 64 64" style="flex-shrink:0;">
+              <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="8"/>
+              ${st.pass > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#059669" stroke-width="8" stroke-dasharray="${pLen.toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${pOff.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>` : ''}
+              ${st.fail > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#dc2626" stroke-width="8" stroke-dasharray="${fLen.toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${fOff.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>` : ''}
+              ${st.na > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#64748b" stroke-width="8" stroke-dasharray="${nLen.toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${nOff.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>` : ''}
+              <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">${st.scorePct}%</text>
+            </svg>
+            <div>
+              <div style="font-size:12px;font-weight:800;color:#0f172a;">Compliance Breakdown</div>
+              <div style="display:flex;gap:10px;margin-top:4px;font-size:11px;font-weight:700;">
+                <span style="color:#059669;">● Pass: ${st.pass}</span>
+                <span style="color:#dc2626;">● Fail: ${st.fail}</span>
+                <span style="color:#64748b;">● N/A: ${st.na}</span>
+              </div>
+            </div>
+          </div>
+          <div style="flex:1;min-width:140px;max-width:240px;">
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#475569;margin-bottom:4px;">
+              <span>Score Meter</span><span>${st.scorePct}%</span>
+            </div>
+            <div style="display:flex;height:10px;border-radius:999px;overflow:hidden;background:#e2e8f0;">
+              ${st.pass > 0 ? `<div style="width:${(st.pass / total * 100).toFixed(1)}%;background:#059669;"></div>` : ''}
+              ${st.fail > 0 ? `<div style="width:${(st.fail / total * 100).toFixed(1)}%;background:#dc2626;"></div>` : ''}
+              ${st.na > 0 ? `<div style="width:${(st.na / total * 100).toFixed(1)}%;background:#94a3b8;"></div>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+
+    /* =========================================================================
+       7. FILE & STORAGE PERMISSION + DESKTOP FOLDER SYNC
+       ========================================================================= */
+    async function initPermissions() {
+      const grantedLocal = localStorage.getItem('ucb_perm_granted') === 'true';
+      const grantedDb = await dbGetMeta('perm_granted');
+      const isGranted = grantedLocal || grantedDb === true;
+
+      // Desktop saved folder handle check
+      if ('showDirectoryPicker' in window) {
+        const savedHandle = await dbGetMeta('root_dir_handle');
+        if (savedHandle) {
+          STATE.dirHandle = savedHandle;
+          try {
+            const perm = await savedHandle.queryPermission({ mode: 'readwrite' });
+            if (perm === 'granted') {
+              STATE.folderConnected = true;
+              updateSyncStatusUI();
+            } else if (isGranted) {
+              document.getElementById('reconnect-folder-text').innerHTML = `${ICONS.folder} Saved folder "${esc(savedHandle.name)}" ready — click to resume auto-sync`;
+              document.getElementById('reconnect-folder-banner').classList.add('show');
+            }
+          } catch (e) { /* ignore */ }
+        }
+      }
+
+      if (!isGranted) {
+        const isDesktopFS = 'showDirectoryPicker' in window;
+        document.getElementById('perm-modal-desc').textContent = isDesktopFS
+          ? 'Allow persistent storage (and optionally select a local folder on PC) so templates, photos, and PDF reports auto-save smoothly. This is a one-time setup.'
+          : 'Allow persistent offline storage on your device so checklists, photos, and PDF reports remain saved securely without asking again.';
+        openModal('perm-modal');
+      }
+    }
+
+    async function grantPermission() {
+      try {
+        if (navigator.storage && navigator.storage.persist) {
+          await navigator.storage.persist();
+        }
+        if ('showDirectoryPicker' in window) {
+          try {
+            const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            await setupFolderHandle(handle);
+          } catch (err) {
+            // User cancelled folder picker; still grant IndexedDB storage
+          }
+        }
+        localStorage.setItem('ucb_perm_granted', 'true');
+        await dbSetMeta('perm_granted', true);
+        document.getElementById('perm-warning-banner').classList.remove('show');
+        closeModal('perm-modal');
+        toast('Storage permission granted & saved permanently', 'success');
+        updateSyncStatusUI();
+      } catch (e) {
+        toast('Could not verify storage permission', 'error');
+      }
+    }
+
+    function skipPermission() {
+      closeModal('perm-modal');
+      document.getElementById('perm-warning-text').innerHTML = `${ICONS.alert} File permission not granted — Tap here to Allow`;
+      document.getElementById('perm-warning-banner').classList.add('show');
+    }
+
+    async function setupFolderHandle(handle) {
+      STATE.dirHandle = handle;
+      STATE.folderConnected = true;
+      await dbSetMeta('root_dir_handle', handle);
+      for (const sub of ['Templates', 'Audits', 'Reports']) {
+        try { await handle.getDirectoryHandle(sub, { create: true }); } catch (e) {}
+      }
+      document.getElementById('reconnect-folder-banner').classList.remove('show');
+      updateSyncStatusUI();
+    }
+
+    async function reconnectSavedFolder() {
+      if (!STATE.dirHandle) return pickLocalFolder();
+      try {
+        const res = await STATE.dirHandle.requestPermission({ mode: 'readwrite' });
+        if (res === 'granted') {
+          await setupFolderHandle(STATE.dirHandle);
+          toast(`Connected to "${STATE.dirHandle.name}"`, 'success');
+        }
+      } catch (e) {
+        toast('Folder reconnect cancelled', 'warning');
+      }
+    }
+
+    async function pickLocalFolder() {
+      if (!('showDirectoryPicker' in window)) {
+        toast('Mobile browser uses persistent IndexedDB storage automatically', 'info');
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        await setupFolderHandle(handle);
+        localStorage.setItem('ucb_perm_granted', 'true');
+        await dbSetMeta('perm_granted', true);
+        toast(`Linked folder: ${handle.name}`, 'success');
+        if (STATE.view === 'storage' || STATE.view === 'settings') renderView();
+      } catch (e) { /* cancelled */ }
+    }
+
+    async function syncFileToFolder(subfolder, filename, content) {
+      if (!STATE.folderConnected || !STATE.dirHandle) return;
+      try {
+        const sub = await STATE.dirHandle.getDirectoryHandle(subfolder, { create: true });
+        const fh = await sub.getFileHandle(filename, { create: true });
+        const w = await fh.createWritable();
+        await w.write(content);
+        await w.close();
+      } catch (e) { /* silent */ }
+    }
+
+    function updateSyncStatusUI() {
+      const el = document.getElementById('sync-status-pill');
+      if (!el) return;
+      el.textContent = STATE.folderConnected && STATE.dirHandle ? `Sync: ${STATE.dirHandle.name}` : 'Offline Ready';
+    }
+
+    /* =========================================================================
+       8. SETTINGS & BRANDING SYNC
+       ========================================================================= */
+    async function saveSettings(partial) {
+      STATE.settings = { ...STATE.settings, ...partial };
+      await dbSetMeta('settings', STATE.settings);
+      applyBrandingUI();
+    }
+
+    function applyBrandingUI() {
+      const comp = STATE.settings.companyName || DEFAULT_SETTINGS.companyName;
+      document.getElementById('sidebar-company').textContent = comp;
+      document.getElementById('mobile-company').textContent = comp;
+      ZFLogo.renderInto(document.getElementById('sidebar-logo'), 38);
+      ZFLogo.renderInto(document.getElementById('mobile-logo'), 32);
+    }
+
+    /* =========================================================================
+       9. NAVIGATION & STATIC ICON HYDRATION
+       ========================================================================= */
+    function hydrateStaticIcons() {
+      document.getElementById('dnav-dashboard').innerHTML = `${ICONS.dashboard}<span>Dashboard</span>`;
+      document.getElementById('dnav-builder').innerHTML = `${ICONS.plus}<span>Builder</span>`;
+      document.getElementById('dnav-templates').innerHTML = `${ICONS.play}<span>Templates & Start</span>`;
+      document.getElementById('dnav-reports').innerHTML = `${ICONS.report}<span>Audits & Reports</span>`;
+      document.getElementById('dnav-storage').innerHTML = `${ICONS.folder}<span>Storage & Backup</span>`;
+      document.getElementById('dnav-settings').innerHTML = `${ICONS.settings}<span>Settings</span>`;
+
+      document.getElementById('mnav-dashboard').innerHTML = `${ICONS.dashboard}<span>Home</span>`;
+      document.getElementById('mnav-builder').innerHTML = `${ICONS.plus}<span>Build</span>`;
+      document.getElementById('mnav-templates').innerHTML = `${ICONS.play}<span>Templates</span>`;
+      document.getElementById('mnav-reports').innerHTML = `${ICONS.report}<span>Reports</span>`;
+      document.getElementById('mnav-more').innerHTML = `${ICONS.menu}<span>More</span>`;
+
+      document.getElementById('mobile-quick-start').innerHTML = `${ICONS.play}<span>Start</span>`;
+      document.getElementById('perm-modal-icon').innerHTML = ICONS.shield;
+      document.getElementById('more-close-btn').innerHTML = ICONS.close;
+      document.getElementById('more-storage-btn').innerHTML = `${ICONS.folder}<span>Storage & Backup</span>`;
+      document.getElementById('more-settings-btn').innerHTML = `${ICONS.settings}<span>Settings</span>`;
+
+      document.getElementById('pe-title').innerHTML = `${ICONS.edit}<span>Photo Markup Editor</span>`;
+      document.getElementById('pe-close-btn').innerHTML = ICONS.close;
+      document.getElementById('pe-tool-pen').innerHTML = `${ICONS.pen}<span>Draw</span>`;
+      document.getElementById('pe-tool-arrow').innerHTML = `${ICONS.arrow}<span>Arrow</span>`;
+      document.getElementById('pe-tool-rect').innerHTML = `${ICONS.rect}<span>Box</span>`;
+      document.getElementById('pe-tool-circle').innerHTML = `${ICONS.circle}<span>Circle</span>`;
+      document.getElementById('pe-btn-undo').innerHTML = `${ICONS.undo}<span>Undo</span>`;
+      document.getElementById('pe-btn-clear').innerHTML = `${ICONS.trash}<span>Reset</span>`;
+      document.getElementById('pe-btn-save').innerHTML = `${ICONS.check}<span>Save Photo</span>`;
+    }
+
+    function navigate(view) {
+      STATE.view = view;
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+      const mKey = (view === 'execute') ? 'templates' : (view === 'preview') ? 'reports' : view;
+      document.querySelectorAll('.mnav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === mKey));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      renderView();
+    }
+
+    function renderView() {
+      const root = document.getElementById('app-view');
+      root.classList.remove('view-enter');
+      void root.offsetWidth;
+      root.classList.add('view-enter');
+
+      if (STATE.view === 'dashboard') renderDashboard(root);
+      else if (STATE.view === 'builder') renderBuilder(root);
+      else if (STATE.view === 'templates') renderTemplates(root);
+      else if (STATE.view === 'execute') renderExecute(root);
+      else if (STATE.view === 'reports') renderReports(root);
+      else if (STATE.view === 'preview') renderReportPreview(root);
+      else if (STATE.view === 'storage') renderStorage(root);
+      else if (STATE.view === 'settings') renderSettings(root);
+    }
+
+    /* =========================================================================
+       10. VIEW: DASHBOARD
+       ========================================================================= */
+    function renderDashboard(root) {
+      const totalTpl = STATE.templates.length;
+      const totalAudits = STATE.audits.length;
+      const completed = STATE.audits.filter((a) => a.status === 'completed').length;
+      const avgScore = completed > 0
+        ? Math.round(STATE.audits.filter((a) => a.status === 'completed').reduce((acc, a) => acc + calcAuditStats(a).scorePct, 0) / completed)
+        : 0;
+
+      const recent = [...STATE.audits].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)).slice(0, 5);
+
+      root.innerHTML = `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Dashboard</h1>
+            <p class="page-desc">${esc(STATE.settings.companyName)} — Offline Audit & Inspection Suite</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn" data-action="trigger-json-import">${ICONS.upload}<span>Import JSON</span></button>
+            <button class="btn btn-primary" data-action="nav" data-view="templates">${ICONS.play}<span>Start Audit</span></button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(59,130,246,0.16);color:#60a5fa;">${ICONS.folder}</div>
+            <div><div class="stat-val">${totalTpl}</div><div class="stat-lbl">Templates</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(16,185,129,0.16);color:#34d399;">${ICONS.check}</div>
+            <div><div class="stat-val">${completed}</div><div class="stat-lbl">Completed Audits</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(245,158,11,0.16);color:#fbbf24;">${ICONS.report}</div>
+            <div><div class="stat-val">${totalAudits - completed}</div><div class="stat-lbl">In-Progress Drafts</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon" style="background:rgba(6,182,212,0.16);color:#22d3ee;">${ICONS.shield}</div>
+            <div><div class="stat-val">${avgScore}%</div><div class="stat-lbl">Avg. Compliance</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">${ICONS.report}<span>Recent Audits</span></div>
+          ${recent.length === 0 ? `
+            <div class="empty-state">
+              <div style="margin-bottom:8px;color:#60a5fa;">${ICONS.report}</div>
+              <div style="font-weight:700;color:var(--text);margin-bottom:4px;">No audits recorded yet</div>
+              <div style="font-size:12.5px;margin-bottom:14px;">Start an audit from your templates or import a JSON template.</div>
+              <button class="btn btn-primary btn-sm" data-action="nav" data-view="templates">${ICONS.play}<span>Go to Templates</span></button>
+            </div>
+          ` : `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${recent.map((a) => {
+                const st = calcAuditStats(a);
+                return `
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px;background:#0f172a;border:1px solid var(--border);border-radius:10px;">
+                    <div>
+                      <div style="font-weight:700;font-size:14px;">${esc(a.templateName)}</div>
+                      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+                        Auditor: ${esc(a.meta.auditor || 'N/A')} • ${esc(a.meta.location || 'No Location')} • ${fmtDate(a.updatedAt)}
+                      </div>
+                    </div>
+                    <div class="btn-row">
+                      <span class="badge ${a.status === 'completed' ? 'badge-green' : 'badge-amber'}">${a.status === 'completed' ? 'Completed' : 'Draft'} (${st.scorePct}%)</span>
+                      ${a.status === 'completed'
+                        ? `<button class="btn btn-sm btn-primary" data-action="open-preview" data-id="${a.id}">${ICONS.eye}<span>Report</span></button>`
+                        : `<button class="btn btn-sm btn-primary" data-action="resume-audit" data-id="${a.id}">${ICONS.play}<span>Resume</span></button>`
+                      }
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       11. VIEW: INLINE CUSTOM CHECKLIST BUILDER
+       ========================================================================= */
+    function initNewBuilderDraft() {
+      STATE.builderDraft = {
+        id: uid('TPL'),
+        name: '',
+        description: '',
+        category: 'Audit',
+        department: STATE.settings.defaultDepartment || '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        sections: [
+          {
+            id: uid('sec'),
+            title: 'Section 1 — General Checkpoints',
+            questions: [
+              { id: uid('q'), title: '', type: 'ok_notok_na', required: true, allowRemark: true, allowPhoto: true }
+            ]
+          }
+        ]
+      };
+    }
+
+    function renderBuilder(root) {
+      if (!STATE.builderDraft) initNewBuilderDraft();
+      const d = STATE.builderDraft;
+
+      root.innerHTML = `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Checklist Builder</h1>
+            <p class="page-desc">Design custom industrial audit templates with sections, ratings & photo evidence</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn" data-action="builder-reset">${ICONS.plus}<span>New Blank</span></button>
+            <button class="btn btn-success" data-action="builder-save">${ICONS.save}<span>Save Template</span></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">${ICONS.edit}<span>Template Details</span></div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Checklist Name *</label>
+              <input type="text" data-bmeta="name" value="${esc(d.name)}" placeholder="e.g. Monthly Fire Safety Audit" />
+            </div>
+            <div class="field">
+              <label>Category</label>
+              <input type="text" data-bmeta="category" value="${esc(d.category)}" placeholder="e.g. Safety / 5S / Quality" />
+            </div>
+            <div class="field">
+              <label>Department</label>
+              <input type="text" data-bmeta="department" value="${esc(d.department)}" placeholder="e.g. Store / EHS / Production" />
+            </div>
+            <div class="field">
+              <label>Description</label>
+              <input type="text" data-bmeta="description" value="${esc(d.description)}" placeholder="Short scope or frequency..." />
+            </div>
+          </div>
+        </div>
+
+        ${d.sections.map((sec, sIdx) => `
+          <div class="card" style="border-color:rgba(59,130,246,0.3);">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+              <input type="text" data-bsec="${sIdx}" value="${esc(sec.title)}" placeholder="Section / Location Title" style="flex:1;min-width:220px;font-weight:700;" />
+              <div class="btn-row">
+                <button class="btn btn-sm btn-primary" data-action="b-add-q" data-s="${sIdx}">${ICONS.plus}<span>Add Checkpoint</span></button>
+                ${d.sections.length > 1 ? `<button class="btn btn-sm btn-danger" data-action="b-del-sec" data-s="${sIdx}">${ICONS.trash}</button>` : ''}
+              </div>
+            </div>
+
+            ${sec.questions.map((q, qIdx) => `
+              <div style="background:#0f172a;border:1px solid var(--border);border-radius:11px;padding:13px;margin-bottom:10px;">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                  <span class="badge badge-blue">${sIdx + 1}.${qIdx + 1}</span>
+                  <div class="btn-row">
+                    <button class="btn btn-sm" title="Add Checkpoint Above" data-action="b-add-q-above" data-s="${sIdx}" data-q="${qIdx}">${ICONS.plus}<span>Above</span></button>
+                    <button class="btn btn-sm" title="Add Checkpoint Below" data-action="b-add-q-below" data-s="${sIdx}" data-q="${qIdx}">${ICONS.plus}<span>Below</span></button>
+                    <button class="btn btn-icon btn-sm" title="Move Up" data-action="b-move-q" data-s="${sIdx}" data-q="${qIdx}" data-dir="-1">${ICONS.up}</button>
+                    <button class="btn btn-icon btn-sm" title="Move Down" data-action="b-move-q" data-s="${sIdx}" data-q="${qIdx}" data-dir="1">${ICONS.down}</button>
+                    <button class="btn btn-sm" data-action="b-dup-q" data-s="${sIdx}" data-q="${qIdx}">${ICONS.copy}<span>Create Same One</span></button>
+                    <button class="btn btn-icon btn-sm btn-danger" title="Delete" data-action="b-del-q" data-s="${sIdx}" data-q="${qIdx}">${ICONS.trash}</button>
+                  </div>
+                </div>
+
+                <div class="form-grid">
+                  <div class="field">
+                    <label>Checkpoint Question *</label>
+                    <input type="text" data-bq="${sIdx}:${qIdx}:title" value="${esc(q.title)}" placeholder="Enter inspection checkpoint..." />
+                  </div>
+                  <div class="field">
+                    <label>Input Type</label>
+                    <select data-bq="${sIdx}:${qIdx}:type">
+                      <option value="ok_notok_na" ${q.type === 'ok_notok_na' ? 'selected' : ''}>OK / Not OK / N/A</option>
+                      <option value="yes_no_na" ${q.type === 'yes_no_na' ? 'selected' : ''}>YES / NO / N/A</option>
+                      <option value="rating" ${q.type === 'rating' ? 'selected' : ''}>Star Rating (1–5)</option>
+                      <option value="text" ${q.type === 'text' ? 'selected' : ''}>Text Input</option>
+                      <option value="number" ${q.type === 'number' ? 'selected' : ''}>Number</option>
+                      <option value="phone" ${q.type === 'phone' ? 'selected' : ''}>Phone Number</option>
+                      <option value="date" ${q.type === 'date' ? 'selected' : ''}>Date / Validity</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="check-row" style="margin-top:10px;">
+                  <label class="check-lbl"><input type="checkbox" data-bqchk="${sIdx}:${qIdx}:required" ${q.required ? 'checked' : ''} /> Required</label>
+                  <label class="check-lbl"><input type="checkbox" data-bqchk="${sIdx}:${qIdx}:allowRemark" ${q.allowRemark !== false ? 'checked' : ''} /> Allow Remark</label>
+                  <label class="check-lbl"><input type="checkbox" data-bqchk="${sIdx}:${qIdx}:allowPhoto" ${q.allowPhoto !== false ? 'checked' : ''} /> Allow Photo Evidence</label>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')}
+
+        <div class="btn-row" style="justify-content:space-between;margin-top:8px;">
+          <button class="btn" data-action="b-add-sec">${ICONS.plus}<span>Add New Section</span></button>
+          <button class="btn btn-success" data-action="builder-save">${ICONS.save}<span>Save Template</span></button>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       12. VIEW: TEMPLATES & START
+       ========================================================================= */
+    function renderTemplates(root) {
+      root.innerHTML = `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Templates & Start Audit</h1>
+            <p class="page-desc">Select a checklist to start inspection or import .json templates</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn" data-action="trigger-json-import">${ICONS.upload}<span>Import Template (.json)</span></button>
+            <button class="btn btn-primary" data-action="builder-new-go">${ICONS.plus}<span>Create New</span></button>
+          </div>
+        </div>
+
+        ${STATE.templates.length === 0 ? `
+          <div class="empty-state">
+            <div style="font-weight:700;color:var(--text);margin-bottom:6px;">No templates found</div>
+            <button class="btn btn-primary btn-sm" data-action="builder-new-go">${ICONS.plus}<span>Build First Checklist</span></button>
+          </div>
+        ` : `
+          <div class="item-grid">
+            ${STATE.templates.map((t) => {
+              const qCount = (t.sections || []).reduce((acc, s) => acc + (s.questions || []).length, 0);
+              return `
+                <div class="item-card">
+                  <div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                      <span class="badge badge-blue">${esc(t.category || 'Audit')}</span>
+                      <span style="font-size:11.5px;color:var(--text-dim);">${(t.sections || []).length} sec • ${qCount} pts</span>
+                    </div>
+                    <div style="font-size:15.5px;font-weight:800;margin-bottom:4px;">${esc(t.name)}</div>
+                    <div style="font-size:12.5px;color:var(--text-muted);">${esc(t.description || 'Custom inspection template')}</div>
+                  </div>
+                  <div class="btn-row" style="justify-content:space-between;padding-top:10px;border-top:1px solid var(--border-soft);">
+                    <button class="btn btn-sm btn-primary" data-action="start-audit" data-id="${t.id}">${ICONS.play}<span>Start Audit</span></button>
+                    <div class="btn-row">
+                      <button class="btn btn-icon btn-sm" title="Edit Template" data-action="edit-template" data-id="${t.id}">${ICONS.edit}</button>
+                      <button class="btn btn-icon btn-sm" title="Export JSON" data-action="export-tpl-json" data-id="${t.id}">${ICONS.download}</button>
+                      <button class="btn btn-icon btn-sm btn-danger" title="Delete" data-action="delete-template" data-id="${t.id}">${ICONS.trash}</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    /* =========================================================================
+       13. VIEW: AUDIT EXECUTION
+       ========================================================================= */
+    function startAuditFromTemplate(tplId) {
+      const tpl = STATE.templates.find((t) => t.id === tplId);
+      if (!tpl) return toast('Template not found', 'error');
+
+      STATE.activeAudit = {
+        id: uid('AUD'),
+        templateId: tpl.id,
+        templateName: tpl.name,
+        templateSnapshot: JSON.parse(JSON.stringify(tpl)),
+        status: 'draft',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        meta: {
+          auditor: tpl.auditor || STATE.settings.defaultAuditor || '',
+          location: STATE.settings.defaultLocation || '',
+          department: tpl.department || STATE.settings.defaultDepartment || '',
+          category: tpl.category || 'Audit'
+        },
+        answers: {},
+        signature: ''
+      };
+      navigate('execute');
+    }
+
+    function renderExecute(root) {
+      const a = STATE.activeAudit;
+      if (!a) return navigate('templates');
+      const tpl = a.templateSnapshot;
+
+      root.innerHTML = `
+        <div class="page-head">
+          <div>
+            <div class="btn-row" style="margin-bottom:6px;">
+              <button class="btn btn-sm" data-action="nav" data-view="templates">${ICONS.back}<span>Back</span></button>
+              <span class="badge badge-amber">${a.status === 'completed' ? 'Editing Completed' : 'Live Audit'}</span>
+            </div>
+            <h1 class="page-title">${esc(a.templateName)}</h1>
+          </div>
+          <div class="btn-row">
+            <button class="btn" data-action="save-audit-draft">${ICONS.save}<span>Save Draft</span></button>
+            <button class="btn btn-success" data-action="complete-audit">${ICONS.check}<span>Submit & Preview</span></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">${ICONS.shield}<span>Audit Metadata (Auto-Remembered)</span></div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Auditor Name *</label>
+              <input type="text" data-ameta="auditor" value="${esc(a.meta.auditor)}" placeholder="Enter auditor full name" />
+            </div>
+            <div class="field">
+              <label>Location / Area</label>
+              <input type="text" data-ameta="location" value="${esc(a.meta.location)}" placeholder="e.g. Plant 1 / Store / Bus Gate" />
+            </div>
+            <div class="field">
+              <label>Department</label>
+              <input type="text" data-ameta="department" value="${esc(a.meta.department)}" placeholder="e.g. Store / EHS / Transport" />
+            </div>
+            <div class="field">
+              <label>Category</label>
+              <input type="text" data-ameta="category" value="${esc(a.meta.category)}" placeholder="e.g. Audit / Safety" />
+            </div>
+          </div>
+        </div>
+
+        ${(tpl.sections || []).map((sec, sIdx) => { const secNum = sIdx + 1; let qNum = 0; return `
+          <div class="section-banner">
+            <h3>${secNum}. ${esc(sec.title)}</h3>
+            <span class="badge badge-blue">${(sec.questions || []).length} pts</span>
+          </div>
+
+          ${(sec.questions || []).map((q) => {
+            if (q.enabled === false) return '';
+            qNum++; const sn = `${secNum}.${qNum}`;
+            const ans = a.answers[q.id] || { value: '', remark: '', photos: [] };
+            const val = ans.value ?? '';
+            const photos = ans.photos || [];
+            const rMeta = q.type === 'rating' ? getRatingMeta(val) : null;
+
+            return `
+              <div class="q-card" id="qcard-${q.id}">
+                <div class="q-title"><span class="badge badge-blue" style="margin-right:6px;">${sn}</span>${esc(cleanQuestionTitle(q.title))} ${q.required ? '<span style="color:#ef4444;">*</span>' : ''}</div>
+                ${q.helpText ? `<div class="q-help">${esc(q.helpText)}</div>` : ''}
+
+                ${renderQuestionInput(q, val, rMeta)}
+
+                ${q.allowRemark !== false ? `
+                  <input type="text" data-qremark="${q.id}" value="${esc(ans.remark || '')}" placeholder="Add remark / observation (optional)..." style="margin-top:8px;" />
+                ` : ''}
+
+                ${q.allowPhoto !== false ? `
+                  <div class="btn-row" style="margin-top:10px;">
+                    <button class="btn btn-sm" data-action="pick-photo" data-qid="${q.id}" data-mode="camera">${ICONS.camera}<span>Camera</span></button>
+                    <button class="btn btn-sm" data-action="pick-photo" data-qid="${q.id}" data-mode="gallery">${ICONS.image}<span>Gallery</span></button>
+                  </div>
+                  <div id="prog-${q.id}"></div>
+                  ${photos.length > 0 ? `
+                    <div class="photo-strip">
+                      ${photos.map((p, pIdx) => `
+                        <div class="photo-thumb">
+                          <img src="${p.dataUrl}" alt="Evidence" />
+                          <div class="photo-thumb-actions">
+                            <button class="photo-mini-btn" title="Edit / Markup" data-action="open-photo-editor" data-qid="${q.id}" data-pidx="${pIdx}">${ICONS.edit}</button>
+                            <button class="photo-mini-btn del" title="Remove" data-action="del-photo" data-qid="${q.id}" data-pidx="${pIdx}">${ICONS.trash}</button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        `; }).join('')}
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div class="card-title" style="margin:0;">${ICONS.pen}<span>Auditor Digital Signature</span></div>
+            <button class="btn btn-sm" data-action="clear-sig">${ICONS.trash}<span>Clear</span></button>
+          </div>
+          <div class="sig-wrap"><canvas id="sig-canvas"></canvas></div>
+        </div>
+
+        <div class="btn-row" style="justify-content:flex-end;margin-top:14px;">
+          <button class="btn" data-action="save-audit-draft">${ICONS.save}<span>Save Draft</span></button>
+          <button class="btn btn-success" data-action="complete-audit">${ICONS.check}<span>Submit & Generate Report</span></button>
+        </div>
+      `;
+
+      initSignaturePad();
+    }
+
+    function renderQuestionInput(q, val, rMeta) {
+      if (q.type === 'ok_notok_na') {
+        return `<div class="pill-group">
+          <button class="pill-btn ${val === 'OK' ? 'sel-pass' : ''}" data-action="set-ans" data-qid="${q.id}" data-val="OK">OK</button>
+          <button class="pill-btn ${val === 'Not OK' ? 'sel-fail' : ''}" data-action="set-ans" data-qid="${q.id}" data-val="Not OK">Not OK</button>
+          <button class="pill-btn ${val === 'N/A' ? 'sel-na' : ''}" data-action="set-ans" data-qid="${q.id}" data-val="N/A">N/A</button>
+        </div>`;
+      }
+      if (q.type === 'yes_no_na') {
+        return `<div class="pill-group">
+          <button class="pill-btn ${val === 'YES' ? 'sel-pass' : ''}" data-action="set-ans" data-qid="${q.id}" data-val="YES">YES</button>
+          <button class="pill-btn ${val === 'NO' ? 'sel-fail' : ''}" data-action="set-ans" data-qid="${q.id}" data-val="NO">NO</button>
+          <button class="pill-btn ${val === 'N/A' ? 'sel-na' : ''}" data-action="set-ans" data-qid="${q.id}" data-val="N/A">N/A</button>
+        </div>`;
+      }
+      if (q.type === 'rating') {
+        const n = parseInt(val, 10) || 0;
+        let stars = '';
+        for (let i = 1; i <= 5; i++) {
+          stars += `<button class="star-btn ${i <= n ? 'active' : ''}" data-action="set-ans" data-qid="${q.id}" data-val="${i}">${i <= n ? ICONS.starFilled : ICONS.starEmpty}</button>`;
+        }
+        return `
+          <div class="star-row">${stars}</div>
+          ${n > 0 ? `<div class="rating-pill" style="background:${rMeta.bg};color:${rMeta.color};">${n} / 5 — ${rMeta.label}</div>` : ''}
+        `;
+      }
+      const inputType = q.type === 'date' ? 'date' : q.type === 'number' ? 'number' : q.type === 'phone' ? 'tel' : 'text';
+      return `<input type="${inputType}" data-qval="${q.id}" value="${esc(val)}" placeholder="${esc(q.placeholder || 'Enter value...')}" style="margin-top:8px;" />`;
+    }
+
+    /* Signature Pad */
+    function initSignaturePad() {
+      const canvas = document.getElementById('sig-canvas');
+      if (!canvas) return;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = (rect.width || 320) * ratio;
+      canvas.height = 150 * ratio;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(ratio, ratio);
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0f172a';
+
+      if (STATE.activeAudit && STATE.activeAudit.signature) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0, rect.width || 320, 150);
+        img.src = STATE.activeAudit.signature;
+      }
+
+      let drawing = false;
+      const pos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const pt = e.touches ? e.touches[0] : e;
+        return { x: pt.clientX - r.left, y: pt.clientY - r.top };
+      };
+      const start = (e) => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+      const move = (e) => { if (!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+      const end = () => { if (!drawing) return; drawing = false; if (STATE.activeAudit) STATE.activeAudit.signature = canvas.toDataURL('image/png'); };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+    }
+
+    /* =========================================================================
+       14. LIVE PHOTO UPLOAD % ANIMATION & TOUCH MARKUP EDITOR
+       ========================================================================= */
+    async function handlePhotoFiles(files, qid) {
+      if (!files || !files.length || !STATE.activeAudit) return;
+      const progWrap = document.getElementById(`prog-${qid}`);
+      const ans = STATE.activeAudit.answers[qid] || (STATE.activeAudit.answers[qid] = { value: '', remark: '', photos: [] });
+
+      for (const file of Array.from(files)) {
+        if (progWrap) {
+          progWrap.innerHTML = `<div class="upload-progress"><div style="display:flex;justify-content:space-between;font-size:11.5px;color:#93c5fd;font-weight:700;"><span>Uploading photo...</span><span id="pct-${qid}">15%</span></div><div class="upload-progress-bar"><div class="upload-progress-fill" id="bar-${qid}" style="width:15%"></div></div></div>`;
+        }
+        await sleep(90); setProg(qid, 45);
+        const compressed = await compressImageFile(file, 1280, 0.82);
+        await sleep(90); setProg(qid, 80);
+        ans.photos.push({ id: uid('ph'), dataUrl: compressed, timestamp: new Date().toISOString() });
+        await sleep(90); setProg(qid, 100);
+      }
+      setTimeout(() => { renderView(); }, 180);
+    }
+
+    function setProg(qid, pct) {
+      const t = document.getElementById(`pct-${qid}`);
+      const b = document.getElementById(`bar-${qid}`);
+      if (t) t.textContent = pct + '%';
+      if (b) b.style.width = pct + '%';
+    }
+
+    function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+    function compressImageFile(file, maxDim = 1280, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /* Photo Markup Editor */
+    const PE = { qid: null, pidx: null, tool: 'pen', color: '#ef4444', baseImg: null, history: [], drawing: false, sx: 0, sy: 0, snapshot: null };
+
+    function openPhotoEditor(qid, pidx) {
+      const ph = STATE.activeAudit?.answers?.[qid]?.photos?.[pidx];
+      if (!ph) return;
+      PE.qid = qid; PE.pidx = pidx; PE.history = [];
+      const canvas = document.getElementById('photo-editor-canvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        PE.baseImg = img;
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        PE.history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+        openModal('photo-editor-modal');
+      };
+      img.src = ph.dataUrl;
+    }
+
+    function initPhotoEditorEvents() {
+      const canvas = document.getElementById('photo-editor-canvas');
+      const ctx = canvas.getContext('2d');
+      const getPt = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const pt = e.touches ? e.touches[0] : e;
+        return { x: (pt.clientX - r.left) * (canvas.width / r.width), y: (pt.clientY - r.top) * (canvas.height / r.height) };
+      };
+      const down = (e) => {
+        e.preventDefault();
+        PE.drawing = true;
+        const p = getPt(e);
+        PE.sx = p.x; PE.sy = p.y;
+        PE.snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = PE.color;
+        ctx.lineWidth = Math.max(4, Math.round(canvas.width / 160));
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (PE.tool === 'pen') { ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+      };
+      const move = (e) => {
+        if (!PE.drawing) return;
+        e.preventDefault();
+        const p = getPt(e);
+        if (PE.tool === 'pen') {
+          ctx.lineTo(p.x, p.y); ctx.stroke();
+        } else {
+          ctx.putImageData(PE.snapshot, 0, 0);
+          ctx.beginPath();
+          if (PE.tool === 'rect') {
+            ctx.strokeRect(PE.sx, PE.sy, p.x - PE.sx, p.y - PE.sy);
+          } else if (PE.tool === 'circle') {
+            const rad = Math.hypot(p.x - PE.sx, p.y - PE.sy);
+            ctx.arc(PE.sx, PE.sy, rad, 0, Math.PI * 2); ctx.stroke();
+          } else if (PE.tool === 'arrow') {
+            drawArrow(ctx, PE.sx, PE.sy, p.x, p.y);
+          }
+        }
+      };
+      const up = () => {
+        if (!PE.drawing) return;
+        PE.drawing = false;
+        PE.history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+        if (PE.history.length > 20) PE.history.shift();
+      };
+      canvas.addEventListener('mousedown', down);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+      canvas.addEventListener('touchstart', down, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', up);
+    }
+
+    function drawArrow(ctx, x1, y1, x2, y2) {
+      const head = Math.max(18, ctx.lineWidth * 4.5);
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+      ctx.stroke();
+    }
+
+    /* =========================================================================
+       15. VIEW: AUDITS & REPORTS + HTML A4 PREVIEW
+       ========================================================================= */
+    function renderReports(root) {
+      const sorted = [...STATE.audits].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+      root.innerHTML = `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Audits & Reports</h1>
+            <p class="page-desc">View completed A4 reports, download vector PDFs, or resume drafts</p>
+          </div>
+          <button class="btn btn-primary" data-action="nav" data-view="templates">${ICONS.play}<span>New Audit</span></button>
+        </div>
+
+        ${sorted.length === 0 ? `
+          <div class="empty-state">
+            <div style="font-weight:700;color:var(--text);margin-bottom:6px;">No audit reports yet</div>
+            <button class="btn btn-primary btn-sm" data-action="nav" data-view="templates">${ICONS.play}<span>Start First Audit</span></button>
+          </div>
+        ` : `
+          <div class="item-grid">
+            ${sorted.map((a) => {
+              const st = calcAuditStats(a);
+              return `
+                <div class="item-card">
+                  <div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                      <span class="badge ${a.status === 'completed' ? 'badge-green' : 'badge-amber'}">${a.status === 'completed' ? 'Completed' : 'Draft'}</span>
+                      <span class="badge badge-blue">Score: ${st.scorePct}%</span>
+                    </div>
+                    <div style="font-size:15px;font-weight:800;margin-bottom:4px;">${esc(a.templateName)}</div>
+                    <div style="font-size:12px;color:var(--text-muted);">
+                      Auditor: ${esc(a.meta.auditor || 'N/A')}<br/>
+                      Location: ${esc(a.meta.location || 'N/A')} • ${fmtDate(a.updatedAt)}
+                    </div>
+                  </div>
+                  <div class="btn-row" style="justify-content:space-between;padding-top:10px;border-top:1px solid var(--border-soft);">
+                    <div class="btn-row">
+                      <button class="btn btn-sm btn-primary" data-action="open-preview" data-id="${a.id}">${ICONS.eye}<span>Preview PDF</span></button>
+                      <button class="btn btn-sm" data-action="resume-audit" data-id="${a.id}">${ICONS.edit}<span>Edit</span></button>
+                    </div>
+                    <button class="btn btn-icon btn-sm btn-danger" data-action="delete-audit" data-id="${a.id}">${ICONS.trash}</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      `;
+    }
+
+    function renderReportPreview(root) {
+      const a = STATE.audits.find((x) => x.id === STATE.previewAuditId);
+      if (!a) return navigate('reports');
+      const st = calcAuditStats(a);
+      const showBar = STATE.settings.showSummaryBar !== false;
+
+      root.innerHTML = `
+        <div class="report-toolbar">
+          <div class="btn-row">
+            <button class="btn btn-sm" data-action="nav" data-view="reports">${ICONS.back}<span>Back</span></button>
+            <strong style="font-size:14px;">${esc(a.templateName)} — Report Preview</strong>
+          </div>
+          <div class="btn-row">
+            <label class="check-lbl" style="background:#0f172a;padding:6px 10px;border-radius:8px;border:1px solid var(--border);">
+              <input type="checkbox" data-action="toggle-summary-bar" ${showBar ? 'checked' : ''} /> Summary Bar
+            </label>
+            <button class="btn btn-sm btn-success" data-action="download-pdf" data-id="${a.id}">${ICONS.download}<span>Download PDF (.pdf)</span></button>
+            <button class="btn btn-sm btn-primary" data-action="share-pdf" data-id="${a.id}">${ICONS.share}<span>Share PDF</span></button>
+            <button class="btn btn-sm" data-action="print-report">${ICONS.print}<span>Print</span></button>
+          </div>
+        </div>
+
+        <div class="a4-paper">
+          <div class="a4-header">
+            <div>
+              <div style="font-size:18px;font-weight:800;letter-spacing:-0.01em;">${esc(STATE.settings.companyName)}</div>
+              <div style="font-size:12px;color:#cbd5e1;margin-top:3px;text-transform:uppercase;letter-spacing:0.04em;">${esc(a.templateName)}</div>
+            </div>
+            <div class="a4-logo" id="a4-preview-logo"></div>
+          </div>
+
+          <div class="a4-body">
+            <table class="a4-meta-table">
+              <tr>
+                <td class="lbl">Auditor Name</td><td>${esc(a.meta.auditor)}</td>
+                <td class="lbl">Date</td><td>${fmtDate(a.updatedAt)}</td>
+              </tr>
+              <tr>
+                <td class="lbl">Location</td><td>${esc(a.meta.location)}</td>
+                <td class="lbl">Department</td><td>${esc(a.meta.department)}</td>
+              </tr>
+              <tr>
+                <td class="lbl">Category</td><td>${esc(a.meta.category)}</td>
+                <td class="lbl">Report ID</td><td>${esc(a.id)}</td>
+              </tr>
+            </table>
+
+            ${showBar ? `
+              <div class="a4-summary-bar">
+                <div class="a4-sum-cell"><div class="a4-sum-lbl">Total Checkpoints</div><div class="a4-sum-val" style="color:#0f172a;">${st.total}</div></div>
+                <div class="a4-sum-cell"><div class="a4-sum-lbl">OK / Pass</div><div class="a4-sum-val" style="color:#059669;">${st.pass}</div></div>
+                <div class="a4-sum-cell"><div class="a4-sum-lbl">Not OK / Fail</div><div class="a4-sum-val" style="color:#dc2626;">${st.fail}</div></div>
+                <div class="a4-sum-cell"><div class="a4-sum-lbl">N/A</div><div class="a4-sum-val" style="color:#475569;">${st.na}</div></div>
+                <div class="a4-sum-cell"><div class="a4-sum-lbl">Overall Score</div><div class="a4-sum-val" style="color:#0054a6;">${st.scorePct}%</div></div>
+              </div>
+              ${buildReportGraphSvg(st)}
+            ` : ''}
+
+            ${(a.templateSnapshot.sections || []).map((sec, sIdx) => { const secNum = sIdx + 1; let qNum = 0; return `
+              <div class="a4-sec-title">${secNum}. ${esc(sec.title)}</div>
+              <table class="a4-table">
+                <thead>
+                  <tr>
+                    <th style="width:8%;">S.No</th>
+                    <th style="width:42%;">Particulars / Checkpoints</th>
+                    <th style="width:24%;">Status / Observation</th>
+                    <th style="width:26%;">Remarks</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${(sec.questions || []).map((q) => {
+                    if (q.enabled === false) return '';
+                    qNum++; const sn = `${secNum}.${qNum}`;
+                    const ans = a.answers[q.id] || {};
+                    const val = String(ans.value ?? '').trim();
+                    const vu = val.toUpperCase();
+                    let statusHtml = esc(val);
+                    if (q.type === 'rating' && val) {
+                      const rm = getRatingMeta(val);
+                      statusHtml = `<div>${renderRatingStarsHtml(val, 14)}</div><div style="font-weight:800;font-size:11.5px;color:${rm.color};margin-top:3px;">${rm.label} (${val}/5)</div>`;
+                    } else if (vu === 'OK' || vu === 'YES') {
+                      statusHtml = `<span style="color:#059669;font-weight:800;">${esc(val)}</span>`;
+                    } else if (vu === 'NOT OK' || vu === 'NO') {
+                      statusHtml = `<span style="color:#dc2626;font-weight:800;">${esc(val)}</span>`;
+                    } else if (vu === 'N/A') {
+                      statusHtml = `<span style="color:#64748b;font-weight:700;">N/A</span>`;
+                    }
+
+                    const photos = ans.photos || [];
+                    const photoRow = photos.length > 0 ? `
+                      <tr>
+                        <td colspan="4" style="background:#ffffff;">
+                          <div class="a4-photo-grid">
+                            ${photos.map((p, pIdx) => `
+                              <div class="a4-photo-card">
+                                <img src="${p.dataUrl}" alt="Photo" />
+                                <div class="a4-photo-cap">${sn}.${pIdx + 1} • ${esc(cleanQuestionTitle(q.title))} • ${fmtDate(p.timestamp)}</div>
+                              </div>
+                            `).join('')}
+                          </div>
+                        </td>
+                      </tr>
+                    ` : '';
+
+                    return `
+                      <tr>
+                        <td style="text-align:center;font-weight:700;">${sn}</td>
+                        <td>${esc(cleanQuestionTitle(q.title))}</td>
+                        <td>${statusHtml}</td>
+                        <td>${esc(ans.remark || '')}</td>
+                      </tr>
+                      ${photoRow}
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            `; }).join('')}
+
+            ${a.signature ? `
+              <div class="a4-sig-box">
+                <div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:6px;">Auditor Digital Signature</div>
+                <img src="${a.signature}" alt="Signature" style="max-height:70px;display:block;" />
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      ZFLogo.renderInto(document.getElementById('a4-preview-logo'), 48);
+    }
+
+    /* =========================================================================
+       16. DETERMINISTIC VECTOR-TABLE A4 PDF ENGINE (NO SPLIT ROWS / VECTOR STARS)
+       ========================================================================= */
+    function drawVectorStar(doc, cx, cy, outerR, innerR, fillRgb) {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const ang = (Math.PI / 5) * i - Math.PI / 2;
+        pts.push([cx + r * Math.cos(ang), cy + r * Math.sin(ang)]);
+      }
+      doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+      doc.setDrawColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+      const lines = [];
+      for (let i = 1; i < pts.length; i++) {
+        lines.push([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]);
+      }
+      doc.lines(lines, pts[0][0], pts[0][1], [1, 1], 'F', true);
+    }
+
+    function getImgDimensions(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ w: img.width || 4, h: img.height || 3 });
+        img.onerror = () => resolve({ w: 4, h: 3 });
+        img.src = dataUrl;
+      });
+    }
+
+    async function buildPDFBlob(audit) {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        toast('jsPDF library not loaded (check internet for first load)', 'error');
+        return null;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+      const pageW = 210, pageH = 297, margin = 14, contentW = 182;
+      const colW = [14, 76, 44, 48]; // Exact sum = 182mm
+      const colX = [margin, margin + 14, margin + 90, margin + 134];
+      const st = calcAuditStats(audit);
+      let y = 0;
+
+      // 1. Dark Navy Corporate Header
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, pageW, 28, 'F');
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text(STATE.settings.companyName || DEFAULT_SETTINGS.companyName, margin, 12);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(203, 213, 225);
+      doc.text((audit.templateName || 'AUDIT REPORT').toUpperCase(), margin, 19);
+
+      const logoPng = await ZFLogo.getEffectiveLogoPng();
+      if (logoPng) {
+        try { doc.addImage(logoPng, 'PNG', pageW - margin - 18, 5, 18, 18); } catch (e) {}
+      }
+
+      y = 34;
+
+      // 2. Metadata Grid
+      const metaRows = [
+        ['Auditor Name', audit.meta.auditor || '', 'Date', fmtDate(audit.updatedAt)],
+        ['Location', audit.meta.location || '', 'Department', audit.meta.department || ''],
+        ['Category', audit.meta.category || '', 'Report ID', audit.id || '']
+      ];
+      const mW = [30, 61, 30, 61];
+      doc.setFontSize(8.5);
+      metaRows.forEach((r) => {
+        let x = margin;
+        const rh = 7.5;
+        for (let i = 0; i < 4; i++) {
+          const isLbl = i % 2 === 0;
+          doc.setFillColor(isLbl ? 248 : 255, isLbl ? 250 : 255, isLbl ? 252 : 255);
+          doc.setDrawColor(203, 213, 225);
+          doc.rect(x, y, mW[i], rh, 'FD');
+          doc.setFont('helvetica', isLbl ? 'bold' : 'normal');
+          doc.setTextColor(15, 23, 42);
+          const txt = doc.splitTextToSize(String(r[i]), mW[i] - 4)[0] || '';
+          doc.text(txt, x + 2, y + 5);
+          x += mW[i];
+        }
+        y += rh;
+      });
+      y += 4;
+
+      // 3. Summary Bar
+      if (STATE.settings.showSummaryBar !== false) {
+        const sItems = [
+          { lbl: 'Total Checkpoints', val: String(st.total), rgb: [15, 23, 42] },
+          { lbl: 'OK / Pass', val: String(st.pass), rgb: [5, 150, 105] },
+          { lbl: 'Not OK / Fail', val: String(st.fail), rgb: [220, 38, 38] },
+          { lbl: 'N/A', val: String(st.na), rgb: [71, 85, 105] },
+          { lbl: 'Overall Score', val: st.scorePct + '%', rgb: [0, 84, 166] }
+        ];
+        const sw = contentW / sItems.length;
+        sItems.forEach((it, idx) => {
+          const sx = margin + idx * sw;
+          doc.setFillColor(248, 250, 252);
+          doc.setDrawColor(203, 213, 225);
+          doc.rect(sx, y, sw, 14, 'FD');
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.5);
+          doc.setTextColor(71, 85, 105);
+          doc.text(it.lbl, sx + sw / 2, y + 5, { align: 'center' });
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.setTextColor(it.rgb[0], it.rgb[1], it.rgb[2]);
+          doc.text(it.val, sx + sw / 2, y + 11.2, { align: 'center' });
+        });
+        y += 15;
+
+        // Compact Vector Compliance Bar Graph (Zoom-safe crisp vector)
+        const gTotal = Math.max(st.pass + st.fail + st.na, 1);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.rect(margin, y, contentW, 11, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Compliance Graph:', margin + 3, y + 6.8);
+
+        const barX = margin + 34, barY = y + 3.2, barW = 104, barH = 4.6;
+        doc.setFillColor(226, 232, 240);
+        doc.rect(barX, barY, barW, barH, 'F');
+        let bx = barX;
+        if (st.pass > 0) {
+          const pw = (st.pass / gTotal) * barW;
+          doc.setFillColor(5, 150, 105);
+          doc.rect(bx, barY, pw, barH, 'F');
+          bx += pw;
+        }
+        if (st.fail > 0) {
+          const fw = (st.fail / gTotal) * barW;
+          doc.setFillColor(220, 38, 38);
+          doc.rect(bx, barY, fw, barH, 'F');
+          bx += fw;
+        }
+        if (st.na > 0) {
+          const nw = (st.na / gTotal) * barW;
+          doc.setFillColor(148, 163, 184);
+          doc.rect(bx, barY, nw, barH, 'F');
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        doc.setTextColor(5, 150, 105);
+        doc.text(`Pass: ${st.pass}`, margin + 142, y + 6.8);
+        doc.setTextColor(220, 38, 38);
+        doc.text(`Fail: ${st.fail}`, margin + 156, y + 6.8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`N/A: ${st.na}`, margin + 169, y + 6.8);
+
+        y += 15;
+      }
+
+      // Helper: Draw Dark Navy Table Header
+      function drawTableHeader() {
+        doc.setFillColor(30, 41, 59);
+        doc.setDrawColor(30, 41, 59);
+        doc.rect(margin, y, contentW, 8, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text('S.No', colX[0] + 7, y + 5.3, { align: 'center' });
+        doc.text('Particulars / Checkpoints', colX[1] + 2.5, y + 5.3);
+        doc.text('Status / Observation', colX[2] + 2.5, y + 5.3);
+        doc.text('Remarks', colX[3] + 2.5, y + 5.3);
+        y += 8;
+      }
+
+      function newPageWithHeader() {
+        doc.addPage();
+        y = 14;
+        drawTableHeader();
+      }
+
+      // 4. Sections & Checkpoints (Deterministic pagination — Zero Split Rows)
+      const pdfSections = audit.templateSnapshot.sections || [];
+      for (let sIdx = 0; sIdx < pdfSections.length; sIdx++) {
+        const sec = pdfSections[sIdx];
+        const secNum = sIdx + 1;
+        let qNum = 0;
+        if (y + 26 > pageH - 18) { doc.addPage(); y = 14; }
+        doc.setFillColor(226, 232, 240);
+        doc.rect(margin, y, contentW, 7.5, 'F');
+        doc.setFillColor(0, 84, 166);
+        doc.rect(margin, y, 1.5, 7.5, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(15, 23, 42);
+        const secTitle = doc.splitTextToSize(`${secNum}. ${String(sec.title || '').toUpperCase()}`, contentW - 6)[0] || '';
+        doc.text(secTitle, margin + 4, y + 5);
+        y += 9;
+
+        drawTableHeader();
+
+        for (const q of (sec.questions || [])) {
+          if (q.enabled === false) continue;
+          qNum++;
+          const sn = `${secNum}.${qNum}`;
+          const cleanTitle = cleanQuestionTitle(q.title);
+          const ans = audit.answers[q.id] || {};
+          const val = String(ans.value ?? '').trim();
+          const remark = String(ans.remark ?? '').trim();
+          const photos = ans.photos || [];
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          const qLines = doc.splitTextToSize(cleanTitle, colW[1] - 5);
+          const rLines = remark ? doc.splitTextToSize(remark, colW[3] - 5) : [];
+          const vLines = (q.type === 'rating' && val) ? [] : doc.splitTextToSize(val, colW[2] - 5);
+
+          const maxLines = Math.max(qLines.length, rLines.length, vLines.length, 1);
+          const minH = (q.type === 'rating' && val) ? 16 : 10;
+          const rowH = Math.max(minH, maxLines * 4.4 + 4.5);
+          const firstPhotoRowH = photos.length > 0 ? 54 : 0;
+
+          if (y + rowH + firstPhotoRowH > pageH - 18) {
+            newPageWithHeader();
+          }
+
+          // Draw row cells
+          doc.setDrawColor(203, 213, 225);
+          doc.setFillColor(255, 255, 255);
+          for (let c = 0; c < 4; c++) {
+            doc.rect(colX[c], y, colW[c], rowH, 'FD');
+          }
+
+          // S.No
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(15, 23, 42);
+          doc.text(sn, colX[0] + colW[0] / 2, y + 6, { align: 'center' });
+
+          // Question
+          doc.setFont('helvetica', 'normal');
+          doc.text(qLines, colX[1] + 2.5, y + 5.6);
+
+          // Status / Observation
+          if (q.type === 'rating' && val) {
+            const n = parseInt(val, 10) || 0;
+            const rm = getRatingMeta(n);
+            const starStartX = colX[2] + 5.5;
+            const starY = y + 5.5;
+            for (let s = 1; s <= 5; s++) {
+              drawVectorStar(doc, starStartX + (s - 1) * 5.6, starY, 2.2, 0.95, s <= n ? [245, 158, 11] : [203, 213, 225]);
+            }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(rm.rgb[0], rm.rgb[1], rm.rgb[2]);
+            doc.text(`${rm.label} (${n}/5)`, colX[2] + 3.2, y + 12.2);
+          } else {
+            const vu = val.toUpperCase();
+            doc.setFont('helvetica', (vu === 'OK' || vu === 'YES' || vu === 'NOT OK' || vu === 'NO') ? 'bold' : 'normal');
+            if (vu === 'OK' || vu === 'YES') doc.setTextColor(5, 150, 105);
+            else if (vu === 'NOT OK' || vu === 'NO') doc.setTextColor(220, 38, 38);
+            else if (vu === 'N/A') doc.setTextColor(100, 116, 139);
+            else doc.setTextColor(15, 23, 42);
+            if (vLines.length) doc.text(vLines, colX[2] + 2.5, y + 5.6);
+          }
+
+          // Remarks
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(30, 41, 59);
+          if (rLines.length) doc.text(rLines, colX[3] + 2.5, y + 5.6);
+
+          y += rowH;
+
+          // Inline Photos (2 per row, aspect-ratio preserved)
+          if (photos.length > 0) {
+            const cardW = (contentW - 10) / 2; // 86mm
+            const imgBoxH = 42;
+            const blockH = 52;
+            for (let p = 0; p < photos.length; p += 2) {
+              if (y + blockH > pageH - 18) newPageWithHeader();
+              doc.setFillColor(255, 255, 255);
+              doc.setDrawColor(203, 213, 225);
+              doc.rect(margin, y, contentW, blockH, 'FD');
+
+              for (let slot = 0; slot < 2; slot++) {
+                const ph = photos[p + slot];
+                if (!ph) break;
+                const cx = margin + 3 + slot * (cardW + 4);
+                const cy = y + 3;
+                doc.setFillColor(248, 250, 252);
+                doc.setDrawColor(226, 232, 240);
+                doc.rect(cx, cy, cardW, blockH - 6, 'FD');
+
+                const dims = await getImgDimensions(ph.dataUrl);
+                const maxW = cardW - 4, maxH = imgBoxH - 4;
+                const ratio = Math.min(maxW / dims.w, maxH / dims.h);
+                const dw = dims.w * ratio, dh = dims.h * ratio;
+                const ix = cx + (cardW - dw) / 2;
+                const iy = cy + 2 + (maxH - dh) / 2;
+                try {
+                  const fmt = ph.dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+                  doc.addImage(ph.dataUrl, fmt, ix, iy, dw, dh);
+                } catch (e) {}
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7);
+                doc.setTextColor(71, 85, 105);
+                const rawCap = `${sn}.${p + slot + 1} • ${cleanTitle} • ${fmtDate(ph.timestamp)}`;
+                const cap = rawCap.length > 52 ? rawCap.slice(0, 51) + '…' : rawCap;
+                doc.text(cap, cx + 2, cy + blockH - 8);
+              }
+              y += blockH;
+            }
+          }
+        }
+        y += 5;
+      }
+
+      // 5. Signature Block (Safe pagination)
+      if (audit.signature) {
+        if (y + 38 > pageH - 18) { doc.addPage(); y = 16; }
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(203, 213, 225);
+        doc.rect(margin, y, 66, 30, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Auditor Digital Signature', margin + 3, y + 6);
+        try { doc.addImage(audit.signature, 'PNG', margin + 3, y + 8, 56, 20); } catch (e) {}
+      }
+
+      // 6. Page X of Y Footer
+      const totalPages = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`Page ${i} of ${totalPages}`, pageW - margin, pageH - 8, { align: 'right' });
+        doc.text(STATE.settings.companyName || DEFAULT_SETTINGS.companyName, margin, pageH - 8);
+      }
+
+      return doc.output('blob');
+    }
+
+    async function downloadAuditPDF(id) {
+      const a = STATE.audits.find((x) => x.id === id);
+      if (!a) return;
+      toast('Generating vector A4 PDF...', 'info');
+      const blob = await buildPDFBlob(a);
+      if (!blob) return;
+      const fname = `${(a.templateName || 'Audit').replace(/[^a-zA-Z0-9]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      await syncFileToFolder('Reports', fname, blob);
+      triggerDownload(blob, fname);
+      toast('PDF downloaded successfully', 'success');
+    }
+
+    async function shareAuditPDF(id) {
+      const a = STATE.audits.find((x) => x.id === id);
+      if (!a) return;
+      toast('Preparing PDF to share...', 'info');
+      const blob = await buildPDFBlob(a);
+      if (!blob) return;
+      const fname = `${(a.templateName || 'Audit').replace(/[^a-zA-Z0-9]+/g, '_')}.pdf`;
+      const file = new File([blob], fname, { type: 'application/pdf' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ title: a.templateName, files: [file] }); return; } catch (e) {}
+      }
+      triggerDownload(blob, fname);
+      toast('Direct share unavailable — PDF downloaded instead', 'info');
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* =========================================================================
+       17. VIEW: STORAGE & BACKUP
+       ========================================================================= */
+    function renderStorage(root) {
+      const folderStatus = STATE.folderConnected && STATE.dirHandle
+        ? `Connected: ${STATE.dirHandle.name}`
+        : ('showDirectoryPicker' in window ? 'Not linked (using IndexedDB)' : 'Mobile Persistent IndexedDB Active');
+
+      root.innerHTML = `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Storage & Backup</h1>
+            <p class="page-desc">Manage local folder sync, JSON templates & full ZIP backups</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">${ICONS.folder}<span>Local Folder & Permission Status</span></div>
+          <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">Status: <strong style="color:var(--text);">${esc(folderStatus)}</strong></p>
+          <div class="btn-row">
+            <button class="btn btn-primary" data-action="pick-folder">${ICONS.folder}<span>${STATE.folderConnected ? 'Change Folder' : 'Connect Local Folder'}</span></button>
+            <button class="btn" data-action="grant-permission">${ICONS.shield}<span>Verify Persistent Storage</span></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">${ICONS.upload}<span>Templates & Full Backup (JSON / ZIP)</span></div>
+          <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">
+            Import ready-made <code>.json</code> templates (like Fix Point Photography or Bus Inspection) or export your entire database as a <code>.zip</code> backup.
+          </p>
+          <div class="btn-row">
+            <button class="btn btn-primary" data-action="trigger-json-import">${ICONS.upload}<span>Import Template (.json)</span></button>
+            <button class="btn btn-success" data-action="export-zip-backup">${ICONS.download}<span>Export Full Backup (.zip)</span></button>
+            <button class="btn" data-action="trigger-zip-import">${ICONS.upload}<span>Restore Backup (.zip / .json)</span></button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       18. VIEW: SETTINGS
+       ========================================================================= */
+    function renderSettings(root) {
+      const s = STATE.settings;
+      root.innerHTML = `
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Settings</h1>
+            <p class="page-desc">Company branding, circular ZF logo & auto-filled audit defaults</p>
+          </div>
+          <button class="btn btn-success" data-action="save-settings-form">${ICONS.save}<span>Save Settings</span></button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">${ICONS.shield}<span>Corporate Branding & Logo</span></div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:16px;">
+            <div class="brand-logo-wrap" style="width:64px;height:64px;" id="settings-logo-preview"></div>
+            <div>
+              <div style="font-weight:700;margin-bottom:4px;">${s.logoDataUrl ? 'Custom Company Logo Active' : 'Default ZF Logo active'}</div>
+              <div class="btn-row">
+                <button class="btn btn-sm btn-primary" data-action="trigger-logo-upload">${ICONS.upload}<span>Upload Custom Logo</span></button>
+                ${s.logoDataUrl ? `<button class="btn btn-sm" data-action="reset-zf-logo">${ICONS.undo}<span>Reset to Default ZF Logo</span></button>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field full">
+              <label>Company Name</label>
+              <input type="text" id="set-company" value="${esc(s.companyName)}" />
+            </div>
+            <div class="field">
+              <label>Default Auditor Name</label>
+              <input type="text" id="set-auditor" value="${esc(s.defaultAuditor)}" placeholder="Auto-fills on new audits" />
+            </div>
+            <div class="field">
+              <label>Default Location</label>
+              <input type="text" id="set-location" value="${esc(s.defaultLocation)}" placeholder="Auto-fills on new audits" />
+            </div>
+            <div class="field">
+              <label>Default Department</label>
+              <input type="text" id="set-department" value="${esc(s.defaultDepartment)}" placeholder="Auto-fills on new audits" />
+            </div>
+          </div>
+        </div>
+      `;
+      ZFLogo.renderInto(document.getElementById('settings-logo-preview'), 64);
+    }
+
+    /* =========================================================================
+       19. JSON IMPORT / ZIP BACKUP HANDLERS
+       ========================================================================= */
+    async function importTemplateJsonFile(file) {
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        let added = 0;
+
+        if (Array.isArray(data.templates)) {
+          for (const t of data.templates) {
+            if (!t.id) t.id = uid('TPL');
+            await dbPut('templates', t);
+            added++;
+          }
+          if (Array.isArray(data.audits)) {
+            for (const a of data.audits) await dbPut('audits', a);
+          }
+        } else if (data && data.name && Array.isArray(data.sections)) {
+          if (!data.id) data.id = uid('TPL');
+          await dbPut('templates', data);
+          added = 1;
+        } else {
+          return toast('Invalid template JSON structure', 'error');
+        }
+
+        await reloadAllData();
+        toast(`Imported ${added} template(s) successfully`, 'success');
+        navigate('templates');
+      } catch (e) {
+        toast('Failed to parse JSON file', 'error');
+      }
+    }
+
+    async function exportZipBackup() {
+      if (!window.JSZip) {
+        const blob = new Blob([JSON.stringify({ templates: STATE.templates, audits: STATE.audits, settings: STATE.settings }, null, 2)], { type: 'application/json' });
+        triggerDownload(blob, `Checklist_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+        return toast('Exported JSON backup', 'success');
+      }
+      const zip = new JSZip();
+      zip.file('backup.json', JSON.stringify({ templates: STATE.templates, audits: STATE.audits, settings: STATE.settings }, null, 2));
+      const blob = await zip.generateAsync({ type: 'blob' });
+      triggerDownload(blob, `ZF_Checklist_Backup_${new Date().toISOString().slice(0, 10)}.zip`);
+      toast('Full ZIP backup exported', 'success');
+    }
+
+    async function importZipOrJsonBackup(file) {
+      try {
+        if (file.name.endsWith('.zip') && window.JSZip) {
+          const zip = await JSZip.loadAsync(file);
+          const f = zip.file('backup.json');
+          if (!f) return toast('backup.json not found in ZIP', 'error');
+          const data = JSON.parse(await f.async('string'));
+          if (Array.isArray(data.templates)) for (const t of data.templates) await dbPut('templates', t);
+          if (Array.isArray(data.audits)) for (const a of data.audits) await dbPut('audits', a);
+          if (data.settings) await saveSettings(data.settings);
+          await reloadAllData();
+          toast('ZIP backup restored successfully', 'success');
+          renderView();
+        } else {
+          await importTemplateJsonFile(file);
+        }
+      } catch (e) {
+        toast('Backup restore failed', 'error');
+      }
+    }
+
+    /* =========================================================================
+       20. CLEAN EVENT DELEGATION (100% WORKING CLICKS)
+       ========================================================================= */
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const act = btn.dataset.action;
+
+      if (act === 'nav') return navigate(btn.dataset.view);
+      if (act === 'open-more-sheet') return openModal('more-modal');
+      if (act === 'nav-close-more') { closeModal('more-modal'); return navigate(btn.dataset.view); }
+      if (act === 'close-modal') return closeModal(btn.dataset.modal);
+      if (act === 'open-perm-modal') return openModal('perm-modal');
+      if (act === 'grant-permission') return grantPermission();
+      if (act === 'skip-permission') return skipPermission();
+      if (act === 'reconnect-folder') return reconnectSavedFolder();
+      if (act === 'pick-folder') return pickLocalFolder();
+
+      // Builder actions
+      if (act === 'builder-new-go') { initNewBuilderDraft(); return navigate('builder'); }
+      if (act === 'builder-reset') { initNewBuilderDraft(); return renderView(); }
+      if (act === 'b-add-sec') {
+        STATE.builderDraft.sections.push({ id: uid('sec'), title: `Section ${STATE.builderDraft.sections.length + 1}`, questions: [{ id: uid('q'), title: '', type: 'ok_notok_na', required: true, allowRemark: true, allowPhoto: true }] });
+        return renderView();
+      }
+      if (act === 'b-del-sec') {
+        STATE.builderDraft.sections.splice(parseInt(btn.dataset.s, 10), 1);
+        return renderView();
+      }
+      if (act === 'b-add-q') {
+        const s = parseInt(btn.dataset.s, 10);
+        STATE.builderDraft.sections[s].questions.push({ id: uid('q'), title: '', type: 'ok_notok_na', required: true, allowRemark: true, allowPhoto: true });
+        return renderView();
+      }
+      if (act === 'b-add-q-above') {
+        const s = parseInt(btn.dataset.s, 10), q = parseInt(btn.dataset.q, 10);
+        STATE.builderDraft.sections[s].questions.splice(q, 0, { id: uid('q'), title: '', type: 'ok_notok_na', required: true, allowRemark: true, allowPhoto: true });
+        return renderView();
+      }
+      if (act === 'b-add-q-below') {
+        const s = parseInt(btn.dataset.s, 10), q = parseInt(btn.dataset.q, 10);
+        STATE.builderDraft.sections[s].questions.splice(q + 1, 0, { id: uid('q'), title: '', type: 'ok_notok_na', required: true, allowRemark: true, allowPhoto: true });
+        return renderView();
+      }
+      if (act === 'b-dup-q') {
+        const s = parseInt(btn.dataset.s, 10), q = parseInt(btn.dataset.q, 10);
+        const clone = JSON.parse(JSON.stringify(STATE.builderDraft.sections[s].questions[q]));
+        clone.id = uid('q');
+        STATE.builderDraft.sections[s].questions.splice(q + 1, 0, clone);
+        return renderView();
+      }
+      if (act === 'b-del-q') {
+        const s = parseInt(btn.dataset.s, 10), q = parseInt(btn.dataset.q, 10);
+        if (STATE.builderDraft.sections[s].questions.length > 1) {
+          STATE.builderDraft.sections[s].questions.splice(q, 1);
+          return renderView();
+        }
+        return toast('Section needs at least 1 checkpoint', 'warning');
+      }
+      if (act === 'b-move-q') {
+        const s = parseInt(btn.dataset.s, 10), q = parseInt(btn.dataset.q, 10), dir = parseInt(btn.dataset.dir, 10);
+        const arr = STATE.builderDraft.sections[s].questions;
+        const t = q + dir;
+        if (t >= 0 && t < arr.length) { [arr[q], arr[t]] = [arr[t], arr[q]]; return renderView(); }
+        return;
+      }
+      if (act === 'builder-save') {
+        const d = STATE.builderDraft;
+        if (!d.name.trim()) return toast('Please enter Checklist Name', 'warning');
+        d.updatedAt = new Date().toISOString();
+        await dbPut('templates', d);
+        await syncFileToFolder('Templates', `${d.name.replace(/[^a-zA-Z0-9]+/g, '_')}.json`, JSON.stringify(d, null, 2));
+        await reloadAllData();
+        toast('Template saved successfully', 'success');
+        initNewBuilderDraft();
+        return navigate('templates');
+      }
+
+      // Template actions
+      if (act === 'start-audit') return startAuditFromTemplate(btn.dataset.id);
+      if (act === 'edit-template') {
+        const t = STATE.templates.find((x) => x.id === btn.dataset.id);
+        if (t) { STATE.builderDraft = JSON.parse(JSON.stringify(t)); return navigate('builder'); }
+      }
+      if (act === 'export-tpl-json') {
+        const t = STATE.templates.find((x) => x.id === btn.dataset.id);
+        if (t) {
+          const blob = new Blob([JSON.stringify(t, null, 2)], { type: 'application/json' });
+          triggerDownload(blob, `${t.name.replace(/[^a-zA-Z0-9]+/g, '_')}.json`);
+          toast('Template JSON exported', 'success');
+        }
+      }
+      if (act === 'delete-template') {
+        if (!confirm('Delete this template?')) return;
+        await dbDelete('templates', btn.dataset.id);
+        await reloadAllData();
+        toast('Template deleted', 'info');
+        return renderView();
+      }
+
+      // Audit execution actions
+      if (act === 'set-ans') {
+        const qid = btn.dataset.qid, val = btn.dataset.val;
+        const ans = STATE.activeAudit.answers[qid] || (STATE.activeAudit.answers[qid] = { value: '', remark: '', photos: [] });
+        ans.value = val;
+        return renderView();
+      }
+      if (act === 'pick-photo') {
+        STATE.pendingPhotoQid = btn.dataset.qid;
+        const inp = document.getElementById(btn.dataset.mode === 'camera' ? 'hidden-camera-input' : 'hidden-gallery-input');
+        inp.value = ''; inp.click();
+        return;
+      }
+      if (act === 'open-photo-editor') return openPhotoEditor(btn.dataset.qid, parseInt(btn.dataset.pidx, 10));
+      if (act === 'del-photo') {
+        const ans = STATE.activeAudit.answers[btn.dataset.qid];
+        if (ans && ans.photos) { ans.photos.splice(parseInt(btn.dataset.pidx, 10), 1); renderView(); }
+        return;
+      }
+      if (act === 'clear-sig') {
+        if (STATE.activeAudit) STATE.activeAudit.signature = '';
+        const c = document.getElementById('sig-canvas');
+        if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+        return;
+      }
+      if (act === 'save-audit-draft' || act === 'complete-audit') {
+        const a = STATE.activeAudit;
+        if (!a) return;
+        if (act === 'complete-audit' && !a.meta.auditor.trim()) {
+          return toast('Please enter Auditor Name before submitting', 'warning');
+        }
+        a.status = act === 'complete-audit' ? 'completed' : 'draft';
+        a.updatedAt = new Date().toISOString();
+        await dbPut('audits', a);
+        await syncFileToFolder('Audits', `${a.id}.json`, JSON.stringify(a, null, 2));
+        await reloadAllData();
+        toast(a.status === 'completed' ? 'Audit submitted! Opening preview...' : 'Draft saved', 'success');
+        if (a.status === 'completed') {
+          STATE.previewAuditId = a.id;
+          return navigate('preview');
+        }
+        return;
+      }
+
+      // Reports actions
+      if (act === 'open-preview') { STATE.previewAuditId = btn.dataset.id; return navigate('preview'); }
+      if (act === 'resume-audit') {
+        const a = STATE.audits.find((x) => x.id === btn.dataset.id);
+        if (a) { STATE.activeAudit = JSON.parse(JSON.stringify(a)); return navigate('execute'); }
+      }
+      if (act === 'delete-audit') {
+        if (!confirm('Delete this audit record?')) return;
+        await dbDelete('audits', btn.dataset.id);
+        await reloadAllData();
+        toast('Audit deleted', 'info');
+        return renderView();
+      }
+      if (act === 'download-pdf') return downloadAuditPDF(btn.dataset.id);
+      if (act === 'share-pdf') return shareAuditPDF(btn.dataset.id);
+      if (act === 'print-report') return window.print();
+
+      // Photo Editor actions
+      if (act === 'pe-tool') {
+        PE.tool = btn.dataset.tool;
+        ['pen', 'arrow', 'rect', 'circle'].forEach((t) => {
+          const el = document.getElementById(`pe-tool-${t}`);
+          if (el) el.classList.toggle('btn-primary', t === PE.tool);
+        });
+        return;
+      }
+      if (act === 'pe-color') {
+        PE.color = btn.dataset.color;
+        document.querySelectorAll('.color-dot').forEach((d) => d.classList.toggle('active', d.dataset.color === PE.color));
+        return;
+      }
+      if (act === 'pe-undo') {
+        if (PE.history.length > 1) {
+          PE.history.pop();
+          const c = document.getElementById('photo-editor-canvas');
+          c.getContext('2d').putImageData(PE.history[PE.history.length - 1], 0, 0);
+        }
+        return;
+      }
+      if (act === 'pe-clear') {
+        const c = document.getElementById('photo-editor-canvas');
+        const ctx = c.getContext('2d');
+        ctx.drawImage(PE.baseImg, 0, 0);
+        PE.history = [ctx.getImageData(0, 0, c.width, c.height)];
+        return;
+      }
+      if (act === 'pe-save') {
+        const c = document.getElementById('photo-editor-canvas');
+        const ph = STATE.activeAudit?.answers?.[PE.qid]?.photos?.[PE.pidx];
+        if (ph) ph.dataUrl = c.toDataURL('image/jpeg', 0.86);
+        closeModal('photo-editor-modal');
+        toast('Photo markup saved', 'success');
+        return renderView();
+      }
+
+      // Import / Backup / Settings
+      if (act === 'trigger-json-import') { const i = document.getElementById('hidden-json-import'); i.value = ''; i.click(); return; }
+      if (act === 'trigger-zip-import') { const i = document.getElementById('hidden-zip-import'); i.value = ''; i.click(); return; }
+      if (act === 'export-zip-backup') return exportZipBackup();
+      if (act === 'trigger-logo-upload') { const i = document.getElementById('hidden-logo-upload'); i.value = ''; i.click(); return; }
+      if (act === 'reset-zf-logo') {
+        await saveSettings({ logoDataUrl: '' });
+        toast('Reset to default circular ZF logo', 'success');
+        return renderView();
+      }
+      if (act === 'save-settings-form') {
+        await saveSettings({
+          companyName: document.getElementById('set-company').value.trim() || DEFAULT_SETTINGS.companyName,
+          defaultAuditor: document.getElementById('set-auditor').value.trim(),
+          defaultLocation: document.getElementById('set-location').value.trim(),
+          defaultDepartment: document.getElementById('set-department').value.trim()
+        });
+        toast('Settings saved', 'success');
+        return renderView();
+      }
+    });
+
+    // Live Input Binding (Builder & Audit Execution + Auto-Remembered Defaults)
+    document.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.dataset.bmeta && STATE.builderDraft) {
+        STATE.builderDraft[t.dataset.bmeta] = t.value;
+      } else if (t.dataset.bsec !== undefined && STATE.builderDraft) {
+        STATE.builderDraft.sections[parseInt(t.dataset.bsec, 10)].title = t.value;
+      } else if (t.dataset.bq && STATE.builderDraft) {
+        const [s, q, k] = t.dataset.bq.split(':');
+        STATE.builderDraft.sections[parseInt(s, 10)].questions[parseInt(q, 10)][k] = t.value;
+      } else if (t.dataset.ameta && STATE.activeAudit) {
+        const k = t.dataset.ameta;
+        STATE.activeAudit.meta[k] = t.value;
+        if (k === 'auditor') saveSettings({ defaultAuditor: t.value.trim() });
+        if (k === 'location') saveSettings({ defaultLocation: t.value.trim() });
+        if (k === 'department') saveSettings({ defaultDepartment: t.value.trim() });
+      } else if (t.dataset.qval && STATE.activeAudit) {
+        const ans = STATE.activeAudit.answers[t.dataset.qval] || (STATE.activeAudit.answers[t.dataset.qval] = { value: '', remark: '', photos: [] });
+        ans.value = t.value;
+      } else if (t.dataset.qremark && STATE.activeAudit) {
+        const ans = STATE.activeAudit.answers[t.dataset.qremark] || (STATE.activeAudit.answers[t.dataset.qremark] = { value: '', remark: '', photos: [] });
+        ans.remark = t.value;
+      }
+    });
+
+    document.addEventListener('change', async (e) => {
+      const t = e.target;
+      if (t.dataset.bqchk && STATE.builderDraft) {
+        const [s, q, k] = t.dataset.bqchk.split(':');
+        STATE.builderDraft.sections[parseInt(s, 10)].questions[parseInt(q, 10)][k] = t.checked;
+      } else if (t.dataset.action === 'toggle-summary-bar') {
+        await saveSettings({ showSummaryBar: t.checked });
+        renderView();
+      } else if (t.id === 'hidden-json-import' && t.files[0]) {
+        await importTemplateJsonFile(t.files[0]);
+      } else if (t.id === 'hidden-zip-import' && t.files[0]) {
+        await importZipOrJsonBackup(t.files[0]);
+      } else if (t.id === 'hidden-logo-upload' && t.files[0]) {
+        const url = await compressImageFile(t.files[0], 300, 0.9);
+        await saveSettings({ logoDataUrl: url });
+        toast('Custom logo updated', 'success');
+        renderView();
+      } else if ((t.id === 'hidden-camera-input' || t.id === 'hidden-gallery-input') && t.files.length) {
+        await handlePhotoFiles(t.files, STATE.pendingPhotoQid);
+      }
+    });
+
+    /* =========================================================================
+       21. ANDROID MOBILE KEYBOARD & SCROLL FIX
+       ========================================================================= */
+    function initMobileKeyboardFix() {
+      document.addEventListener('focusin', (e) => {
+        if (window.innerWidth > 768) return;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
+          document.body.classList.add('keyboard-open');
+          setTimeout(() => { e.target.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 240);
+        }
+      });
+      document.addEventListener('focusout', () => {
+        setTimeout(() => {
+          const active = document.activeElement;
+          if (!active || !['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) {
+            document.body.classList.remove('keyboard-open');
+          }
+        }, 120);
+      });
+      if (window.visualViewport) {
+        const baseH = window.innerHeight;
+        window.visualViewport.addEventListener('resize', () => {
+          if (window.innerWidth > 768) return;
+          document.body.classList.toggle('keyboard-open', window.visualViewport.height < baseH * 0.78);
+        });
+      }
+    }
+
+    /* =========================================================================
+       22. BOOTSTRAP APPLICATION
+       ========================================================================= */
+    async function reloadAllData() {
+      STATE.templates = await dbGetAll('templates');
+      STATE.audits = await dbGetAll('audits');
+      const savedSet = await dbGetMeta('settings');
+      if (savedSet) STATE.settings = { ...DEFAULT_SETTINGS, ...savedSet };
+      if (STATE.templates.length === 0) {
+        await dbPut('templates', DEMO_TEMPLATE);
+        STATE.templates = [DEMO_TEMPLATE];
+      }
+    }
+
+    async function boot() {
+      hydrateStaticIcons();
+      initPhotoEditorEvents();
+      initMobileKeyboardFix();
+      await reloadAllData();
+      applyBrandingUI();
+      ZFLogo.initPwaIcons();
+      renderView();
+      await initPermissions();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
